@@ -1,0 +1,142 @@
+# Duit — personal money tracker
+
+A clean, fast personal finance website: record money in and money out, sort spending into your own categories, and see totals, savings and charts — in Malaysian Ringgit (RM).
+
+- **Money in / money out** with dates, notes and custom categories
+- **Overview** with monthly totals, savings, savings rate and month-over-month changes
+- **Charts**: spending by category (donut) and 6-month money-in vs money-out (bars)
+- **Transactions** page with filters (month, type, category, search), edit and delete
+- **Categories** you fully control: name, colour, income or expense
+- **Cloud sync** across phone and computer with a private account (Supabase)
+- **Backups**: CSV export for Excel/Google Sheets, JSON backup and restore
+- **Demo mode** so you can try everything without signing up
+- Responsive layout, light and dark mode
+
+Everything is plain HTML, CSS and JavaScript — no build step.
+
+---
+
+## 1. Try it locally first
+
+From this folder:
+
+```powershell
+python -m http.server 8080
+```
+
+Open <http://localhost:8080> and click **Try the demo**. The demo stores data only in that browser.
+
+> A local web server is needed because the app uses JavaScript modules; opening `index.html` directly won't work.
+
+---
+
+## 2. Connect cloud sync (free, ~5 minutes)
+
+You need a free [Supabase](https://supabase.com) account. It provides the login system and the Postgres database.
+
+### a. Create the project
+
+1. Go to <https://supabase.com> → **Start your project** → sign in.
+2. **New project** → give it a name (e.g. `duit`) → choose a region close to you (e.g. **Southeast Asia (Singapore)**) → set a database password → **Create**.
+3. Wait for the project to finish provisioning.
+
+### b. Create the tables
+
+1. In the project, open **SQL Editor** → **New query**.
+2. Paste the entire contents of [`supabase-schema.sql`](supabase-schema.sql).
+3. Click **Run**. You should see “Success. No rows returned”.
+
+This creates the `categories` and `transactions` tables, indexes, and row-level security so each account can only ever read and write its own records.
+
+### c. Turn on email sign-ups
+
+1. Go to **Authentication → Providers → Email** and make sure **Email** is enabled.
+2. For the easiest first run, turn **Confirm email** off (then new accounts can sign in immediately). If you leave it on, users must click the link in their inbox before signing in — the app already handles both cases.
+3. Under **Authentication → URL Configuration**, keep the Site URL for later (set it to your deployed address once you deploy).
+
+### d. Paste your keys
+
+1. Go to **Project Settings → API**.
+2. Copy **Project URL** and the **anon public** key.
+3. Open [`js/config.js`](js/config.js) and fill them in:
+
+```js
+window.APP_CONFIG = {
+  SUPABASE_URL: "https://your-project-ref.supabase.co",
+  SUPABASE_ANON_KEY: "eyJhbGciOi...your-anon-key..."
+};
+```
+
+The anon key is designed to be used in browsers; it is safe to publish **because** row-level security is enabled. **Never** put the `service_role` key here.
+
+Reload the site, create an account, and your data will sync across every device you sign in on. The first sign-in creates sensible starter categories (Food, Groceries, Transport, Salary, …) that you can rename or delete.
+
+---
+
+## 3. Put it online (free public link)
+
+The site is fully static, so any static host works. **Netlify Drop** is the fastest:
+
+1. Go to <https://app.netlify.com/drop>.
+2. Drag this whole project folder onto the page.
+3. Netlify gives you a public URL such as `https://duit-yourname.netlify.app` — open it from any phone or computer.
+4. Optionally rename the site under **Site configuration → Change site name**.
+
+After deploying:
+
+- If you use email confirmation, add the deployed URL to **Supabase → Authentication → URL Configuration → Site URL** and **Redirect URLs** (`https://your-site.netlify.app/**`).
+- Sign in on your phone and computer with the same account — data syncs automatically.
+
+Other free options:
+
+- **GitHub Pages** — push this folder to a repository, then Settings → Pages → deploy from the main branch. Works because all paths are relative.
+- **Cloudflare Pages / Vercel** — import the folder/repo; no build command, output directory is the root.
+
+---
+
+## 4. Using Duit
+
+- **Add a transaction** — the + button on Overview/Transactions (or “Add” on mobile). Choose Money out or Money in, amount, category, date and an optional note.
+- **Browse months** — use the ‹ › arrows on Overview. Totals, the donut and the recent list follow the selected month; the bar chart shows the six months ending there.
+- **Filters** — on Transactions: month (or **All time**), type, category, and a search across notes and category names.
+- **Categories** — create, rename, recolour or delete. Deleting a category keeps its transactions and moves them to **Uncategorized**.
+- **Saved / savings rate** — Saved = money in − money out for the month; the rate is Saved ÷ money in.
+- **Backups** — Settings → **Export CSV**, **Backup JSON**, **Restore backup**. Restoring replaces all current records in the signed-in account, so keep the file somewhere safe.
+- **Dark mode** — toggle in the sidebar (or Settings → Appearance). The choice is remembered per device.
+
+---
+
+## 5. Project structure
+
+```
+index.html            App shell, auth screen and dialogs
+assets/styles.css     All styling (light/dark, responsive)
+js/config.js          Paste your Supabase URL + anon key here
+js/store.js           Data layer: Supabase cloud store + local demo store
+js/app.js             UI logic, charts, filters, dialogs, exports
+supabase-schema.sql   Database tables, indexes, RLS policies
+```
+
+Chart.js and Supabase's browser library load from public CDNs, so the first visit needs an internet connection.
+
+---
+
+## 6. Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| “Cloud sync isn't connected yet” | Fill in both values in `js/config.js` and hard-refresh the page. |
+| “Invalid login credentials” | Check the email/password; if you just signed up, confirm your email first (or turn off Confirm email in Supabase). |
+| Sign-up says “Signups not allowed” | Enable Email auth in **Authentication → Providers**. |
+| Charts don't appear | Check the browser console; Chart.js is loaded from jsDelivr and needs internet. |
+| Data not syncing between devices | Make sure both devices are signed in to the **same** account (check the email in the sidebar). |
+| Stuck in demo mode | Sign out from the demo — demo data stays in that browser but doesn't touch your cloud account. |
+
+---
+
+## Privacy & security
+
+- Records live in your own Supabase project; nobody else can read them thanks to row-level security.
+- Duit never asks for bank credentials or card numbers — it only records what you type.
+- Email/password auth is handled by Supabase (passwords are hashed, never stored by the app).
+- If you export backups, treat the files like bank statements.
