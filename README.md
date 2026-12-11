@@ -14,6 +14,8 @@ A clean, fast personal finance website: record money in and money out, sort spen
 
 Everything is plain HTML, CSS and JavaScript — no build step.
 
+**Live site:** <https://aqilh5082-sudo.github.io/duit/> (free GitHub Pages hosting, works on any device)
+
 ---
 
 ## 1. Try it locally first
@@ -73,24 +75,28 @@ Reload the site, create an account, and your data will sync across every device 
 
 ---
 
-## 3. Put it online (free public link)
+## 3. The live site (already online)
 
-The site is fully static, so any static host works. **Netlify Drop** is the fastest:
+Duit is published for free on **GitHub Pages**:
 
-1. Go to <https://app.netlify.com/drop>.
-2. Drag this whole project folder onto the page.
-3. Netlify gives you a public URL such as `https://duit-yourname.netlify.app` — open it from any phone or computer.
-4. Optionally rename the site under **Site configuration → Change site name**.
+- Site: <https://aqilh5082-sudo.github.io/duit/>
+- Repository: <https://github.com/aqilh5082-sudo/duit> (branch `main`, folder `/`)
+
+Share the site link with anyone — they can create their own account, and each account only sees its own records.
+
+**To publish a change:** edit the files in the repository (or use **Add file → Upload files** to upload the folder again) and commit to `main`. GitHub Pages rebuilds automatically in about a minute; then reload the site.
+
+**Custom domain:** repository **Settings → Pages → Custom domain**.
+
+Other free hosts that work with this project (all paths are relative, no build step):
+
+- **Netlify Drop** — drag the folder onto <https://app.netlify.com/drop>.
+- **Cloudflare Pages / Vercel** — import the repo, no build command, output directory is the root.
 
 After deploying:
 
-- If you use email confirmation, add the deployed URL to **Supabase → Authentication → URL Configuration → Site URL** and **Redirect URLs** (`https://your-site.netlify.app/**`).
-- Sign in on your phone and computer with the same account — data syncs automatically.
-
-Other free options:
-
-- **GitHub Pages** — push this folder to a repository, then Settings → Pages → deploy from the main branch. Works because all paths are relative.
-- **Cloudflare Pages / Vercel** — import the folder/repo; no build command, output directory is the root.
+- Email confirmation is currently **off** in Supabase, so new accounts work immediately with no extra configuration.
+- If you ever turn confirmation on, add the site URL to **Supabase → Authentication → URL Configuration → Site URL** and **Redirect URLs**.
 
 ---
 
