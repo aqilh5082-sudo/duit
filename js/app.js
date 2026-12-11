@@ -1,5 +1,5 @@
 /* =========================================================
-   Duit â€” app logic
+   Duit — app logic
    ========================================================= */
 
 import {
@@ -268,17 +268,17 @@ function setAuthBusy(busy) {
   const btn = $("#authSubmit");
   btn.disabled = busy;
   btn.textContent = busy
-    ? (state.authMode === "signup" ? "Creating accountâ€¦" : "Signing inâ€¦")
+    ? (state.authMode === "signup" ? "Creating account…" : "Signing in…")
     : (state.authMode === "signup" ? "Create account" : "Sign in");
 }
 function friendlyAuthError(message) {
   const m = String(message).toLowerCase();
   if (m.includes("invalid login")) return "Email or password is incorrect.";
-  if (m.includes("email not confirmed")) return "Please confirm your email first â€” check your inbox.";
+  if (m.includes("email not confirmed")) return "Please confirm your email first — check your inbox.";
   if (m.includes("already registered") || m.includes("already exists")) return "That email already has an account. Try signing in.";
   if (m.includes("password should be")) return "Password must be at least 6 characters.";
   if (m.includes("rate limit")) return "Too many attempts. Please wait a minute and try again.";
-  if (m.includes("signups not allowed")) return "New sign-ups are turned off in your Supabase project. Enable them under Authentication â†’ Providers â†’ Email.";
+  if (m.includes("signups not allowed")) return "New sign-ups are turned off in your Supabase project. Enable them under Authentication → Providers → Email.";
   return message;
 }
 
@@ -286,7 +286,7 @@ async function ensureCloudStore() {
   if (state.store && state.store.mode === "cloud") return state.store;
   const config = window.APP_CONFIG || {};
   if (!isCloudConfigured(config)) {
-    throw new Error("Cloud sync isn't set up yet. Add your Supabase URL and anon key in js/config.js â€” or use the demo.");
+    throw new Error("Cloud sync isn't set up yet. Add your Supabase URL and anon key in js/config.js — or use the demo.");
   }
   state.store = await createCloudStore(config);
   await state.store.init();
@@ -336,14 +336,14 @@ function renderEverything() {
 }
 
 function renderHeader() {
-  const email = state.user?.email || "â€”";
+  const email = state.user?.email || "—";
   $("#userEmail").textContent = email;
   $("#userInitial").textContent = initial(email);
   $("#settingsEmail").textContent = email;
   $("#settingsAvatar").textContent = initial(email);
   $("#settingsMode").textContent = state.store?.demo
-    ? "Demo mode â€” data stays in this browser"
-    : "Cloud sync â€” available on all your devices";
+    ? "Demo mode — data stays in this browser"
+    : "Cloud sync — available on all your devices";
 
   $("#monthLabel").textContent = monthLabel(state.month);
   $("#monthThis").hidden = state.month === currentMonthKey();
@@ -359,7 +359,7 @@ function renderOverview() {
 
   $("#statIncome").textContent = money(totals.income);
   $("#statExpense").textContent = money(totals.expense);
-  $("#statSaved").textContent = (totals.saved < 0 ? "âˆ’ " : "") + money(totals.saved);
+  $("#statSaved").textContent = (totals.saved < 0 ? "− " : "") + money(totals.saved);
 
   const rate = totals.income > 0 ? (totals.saved / totals.income) * 100 : 0;
   $("#statRate").textContent = `${Math.round(rate)}%`;
@@ -376,7 +376,7 @@ function renderOverview() {
       rateEl.textContent = "Same rate as last month";
       rateEl.className = "stat-delta neutral";
     } else {
-      rateEl.textContent = `${diff > 0 ? "â†‘" : "â†“"} ${Math.abs(diff).toFixed(0)} pts vs ${prevShort}`;
+      rateEl.textContent = `${diff > 0 ? "↑" : "↓"} ${Math.abs(diff).toFixed(0)} pts vs ${prevShort}`;
       rateEl.className = "stat-delta " + (diff > 0 ? "good" : "bad");
     }
   } else {
@@ -386,7 +386,7 @@ function renderOverview() {
 
   const donut = donutItems();
   const txCount = transactionsInMonth(state.month).length;
-  $("#donutSub").textContent = `${monthLabel(state.month)} Â· ${txCount} transaction${txCount === 1 ? "" : "s"}`;
+  $("#donutSub").textContent = `${monthLabel(state.month)} · ${txCount} transaction${txCount === 1 ? "" : "s"}`;
   $("#donutTotal").textContent = money(donut.total);
 
   const recent = transactionsInMonth(state.month).slice(0, 5);
@@ -428,7 +428,7 @@ function setDelta(el, current, previous, goodWhenUp, prevShort) {
   const up = diff > 0;
   const pct = Math.round((Math.abs(diff) / Math.abs(previous)) * 100);
   const cls = up === goodWhenUp ? "good" : "bad";
-  el.textContent = `${up ? "â†‘" : "â†“"} ${money(Math.abs(diff))} (${pct}%) vs ${prevShort}`;
+  el.textContent = `${up ? "↑" : "↓"} ${money(Math.abs(diff))} (${pct}%) vs ${prevShort}`;
   el.className = "stat-delta " + cls;
 }
 
@@ -463,10 +463,10 @@ function txItemHTML(t) {
       <span class="tx-badge ${isIncome ? "is-income" : "is-expense"}" style="background:color-mix(in srgb, ${color} 15%, transparent);color:${color}">${esc(initial(name))}</span>
       <div class="tx-info">
         <span class="tx-title">${esc(name)}</span>
-        <span class="tx-sub">${esc(formatTxDate(t.occurred_on))}${t.note ? `<span class="sep">Â·</span>${esc(t.note)}` : ""}</span>
+        <span class="tx-sub">${esc(formatTxDate(t.occurred_on))}${t.note ? `<span class="sep">·</span>${esc(t.note)}` : ""}</span>
       </div>
     </div>
-    <span class="tx-amount ${isIncome ? "is-income" : "is-expense"}">${isIncome ? "+" : "âˆ’"} ${money(t.amount)}</span>
+    <span class="tx-amount ${isIncome ? "is-income" : "is-expense"}">${isIncome ? "+" : "−"} ${money(t.amount)}</span>
     <div class="tx-actions">
       <button class="icon-btn" type="button" data-edit-tx="${esc(t.id)}" title="Edit" aria-label="Edit transaction"><svg class="icon"><use href="#i-pencil"/></svg></button>
       <button class="icon-btn danger" type="button" data-delete-tx="${esc(t.id)}" title="Delete" aria-label="Delete transaction"><svg class="icon"><use href="#i-trash"/></svg></button>
@@ -749,8 +749,8 @@ function renderSettings() {
   const mode = $("#settingsMode");
   if (mode) {
     mode.textContent = state.store?.demo
-      ? "Demo mode â€” data stays in this browser"
-      : "Cloud sync â€” available on all your devices";
+      ? "Demo mode — data stays in this browser"
+      : "Cloud sync — available on all your devices";
   }
 }
 
@@ -857,7 +857,7 @@ function askDeleteTransaction(id) {
   const cat = categoryById(tx.category_id)?.name || "Uncategorized";
   askConfirm({
     title: "Delete this transaction?",
-    text: `${cat} Â· ${money(tx.amount)} on ${formatTxDate(tx.occurred_on)}. This cannot be undone.`,
+    text: `${cat} · ${money(tx.amount)} on ${formatTxDate(tx.occurred_on)}. This cannot be undone.`,
     okText: "Delete",
     onOk: async () => {
       await state.store.deleteTransaction(id);
@@ -954,7 +954,7 @@ function askDeleteCategory(id) {
   if (!category) return;
   const count = categoryTransactionsCount(id);
   askConfirm({
-    title: `Delete â€œ${category.name}â€?`,
+    title: `Delete “${category.name}”?`,
     text: count
       ? `${count} transaction${count === 1 ? "" : "s"} will become Uncategorized. Your records won't be deleted.`
       : "This category isn't used by any transactions.",
