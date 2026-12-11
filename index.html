@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Duit â€” Personal Money Tracker</title>
+  <meta name="description" content="Duit is a simple personal money tracker: record money in and out, sort spending into your own categories, and see where your money goes with clear charts." />
+  <meta name="theme-color" content="#0f766e" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f766e'/%3E%3Ctext x='32' y='45' font-family='Arial,sans-serif' font-size='38' font-weight='700' fill='white' text-anchor='middle'%3ED%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+</head>
+<body>
+  <!-- Icon sprite -->
+  <svg class="svg-sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.2 12 3l9 7.2"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-6h6v6"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 4 3 8l4 4"/><path d="M3 8h14"/><path d="M17 20l4-4-4-4"/><path d="M21 16H7"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M20.6 13.4 12 22 2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"/><circle cx="7" cy="7" r="1.4"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.35a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.65 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.56 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.56 1z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></symbol>
+    <symbol id="i-arrow-in" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></symbol>
+    <symbol id="i-arrow-out" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m6 13 6 6 6-6"/></symbol>
+    <symbol id="i-bank" viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M5 21V10M9.3 21V10M14.7 21V10M19 21V10"/><path d="M3 10h18L12 3z"/></symbol>
+    <symbol id="i-percent" viewBox="0 0 24 24"><path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1H5"/><path d="M17 13h.01"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M9.9 4.2A10.6 10.6 0 0 1 12 4c6.5 0 10 8 10 8a17.6 17.6 0 0 1-2.2 3.2"/><path d="M6.6 6.6A17.3 17.3 0 0 0 2 12s3.5 8 10 8a10.5 10.5 0 0 0 5.4-1.5"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="m2 2 20 20"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  </svg>
+
+  <!-- Boot splash -->
+  <div id="bootScreen" class="boot-screen">
+    <div class="brand brand-lg">
+      <span class="brand-mark">D</span>
+      <span class="brand-name">duit<span class="brand-dot">.</span></span>
+    </div>
+    <div class="spinner" aria-label="Loading"></div>
+  </div>
+
+  <!-- ============ AUTH ============ -->
+  <section id="authScreen" class="auth-screen" hidden>
+    <div class="auth-brand-panel">
+      <div class="auth-brand-top">
+        <div class="brand brand-lg on-dark">
+          <span class="brand-mark">D</span>
+          <span class="brand-name">duit<span class="brand-dot">.</span></span>
+        </div>
+        <p class="auth-tagline">Know exactly where your money goes.</p>
+      </div>
+
+      <div class="auth-copy">
+        <h1>Your money,<br />finally making sense.</h1>
+        <p>Record what comes in and goes out, sort spending into your own categories, and watch your savings grow â€” month by month.</p>
+        <ul class="auth-points">
+          <li><span class="point-icon"><svg class="icon"><use href="#i-check"/></svg></span>Track money in and money out</li>
+          <li><span class="point-icon"><svg class="icon"><use href="#i-check"/></svg></span>Custom categories for every kind of spending</li>
+          <li><span class="point-icon"><svg class="icon"><use href="#i-check"/></svg></span>Clear charts for spending and saving</li>
+          <li><span class="point-icon"><svg class="icon"><use href="#i-check"/></svg></span>Syncs across your phone and computer</li>
+        </ul>
+      </div>
+
+      <div class="auth-preview" aria-hidden="true">
+        <div class="preview-row">
+          <div>
+            <span class="preview-label">Saved this month</span>
+            <strong>RM 2,140.00</strong>
+          </div>
+          <span class="preview-chip"><svg class="icon"><use href="#i-arrow-in"/></svg>41%</span>
+        </div>
+        <div class="preview-bars">
+          <span style="--h:58%"></span><span style="--h:74%"></span><span style="--h:46%"></span>
+          <span style="--h:88%"></span><span style="--h:66%"></span><span style="--h:96%"></span>
+          <span style="--h:78%"></span><span style="--h:100%"></span>
+        </div>
+        <div class="preview-foot">
+          <span>Jul</span><span>Aug</span><span>Sep</span><span>Oct</span><span>Nov</span><span>Dec</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="auth-form-panel">
+      <div class="auth-form-card">
+        <div class="auth-mobile-brand">
+          <div class="brand">
+            <span class="brand-mark">D</span>
+            <span class="brand-name">duit<span class="brand-dot">.</span></span>
+          </div>
+        </div>
+
+        <div class="auth-tabs" role="tablist" aria-label="Sign in or create account">
+          <button type="button" class="auth-tab is-active" data-auth-tab="signin" role="tab" aria-selected="true">Sign in</button>
+          <button type="button" class="auth-tab" data-auth-tab="signup" role="tab" aria-selected="false">Create account</button>
+        </div>
+
+        <h2 id="authTitle">Welcome back</h2>
+        <p id="authSubtitle" class="muted">Sign in to pick up where you left off.</p>
+
+        <form id="authForm" novalidate>
+          <label class="field">
+            <span class="field-label">Email</span>
+            <input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com" required />
+          </label>
+          <label class="field">
+            <span class="field-label">Password</span>
+            <span class="input-affix">
+              <input id="authPassword" type="password" autocomplete="current-password" placeholder="At least 6 characters" minlength="6" required />
+              <button type="button" id="togglePassword" class="affix-btn" aria-label="Show password"><svg class="icon"><use href="#i-eye"/></svg></button>
+            </span>
+          </label>
+          <p id="authError" class="form-error" role="alert" hidden></p>
+          <p id="authInfo" class="form-info" role="status" hidden></p>
+          <button type="submit" id="authSubmit" class="btn btn-primary btn-block">Sign in</button>
+        </form>
+
+        <div class="auth-divider"><span>or</span></div>
+        <button type="button" id="demoBtn" class="btn btn-ghost btn-block">
+          <svg class="icon"><use href="#i-spark"/></svg>
+          Try the demo â€” no account needed
+        </button>
+
+        <p id="configNotice" class="setup-note" hidden>
+          <strong>Cloud sync isn't connected yet.</strong>
+          Open <code>js/config.js</code> and paste your Supabase URL and anon key. You can explore the demo meanwhile.
+        </p>
+
+        <p class="auth-legal">Your records are private to your account. Duit never asks for bank credentials.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ APP ============ -->
+  <div id="mainApp" class="app-shell" hidden>
+    <aside class="sidebar">
+      <div class="brand sidebar-brand">
+        <span class="brand-mark">D</span>
+        <span class="brand-name">duit<span class="brand-dot">.</span></span>
+      </div>
+
+      <nav class="nav" aria-label="Main">
+        <button class="nav-item is-active" data-page="overview">
+          <svg class="icon"><use href="#i-home"/></svg><span>Overview</span>
+        </button>
+        <button class="nav-item" data-page="transactions">
+          <svg class="icon"><use href="#i-swap"/></svg><span>Transactions</span>
+        </button>
+        <button class="nav-item" data-page="categories">
+          <svg class="icon"><use href="#i-tag"/></svg><span>Categories</span>
+        </button>
+        <button class="nav-item" data-page="settings">
+          <svg class="icon"><use href="#i-gear"/></svg><span>Settings</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <button id="themeToggle" class="theme-toggle" type="button" aria-label="Toggle dark mode">
+          <span class="theme-toggle-ico light"><svg class="icon"><use href="#i-sun"/></svg></span>
+          <span class="theme-toggle-ico dark"><svg class="icon"><use href="#i-moon"/></svg></span>
+          <span class="theme-toggle-label">Dark mode</span>
+          <span class="switch"><span></span></span>
+        </button>
+        <div class="user-chip">
+          <span id="userInitial" class="avatar">U</span>
+          <span class="user-meta">
+            <span class="user-name">Signed in</span>
+            <span id="userEmail" class="user-email">â€”</span>
+          </span>
+          <button id="signOutBtn" class="icon-btn" type="button" title="Sign out" aria-label="Sign out">
+            <svg class="icon"><use href="#i-logout"/></svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="mobile-topbar">
+        <div class="brand">
+          <span class="brand-mark">D</span>
+          <span class="brand-name">duit<span class="brand-dot">.</span></span>
+        </div>
+        <div class="mobile-topbar-actions">
+          <button id="themeToggleMobile" class="icon-btn" type="button" aria-label="Toggle dark mode">
+            <svg class="icon ico-sun"><use href="#i-sun"/></svg>
+            <svg class="icon ico-moon"><use href="#i-moon"/></svg>
+          </button>
+          <button id="addTxBtnMobile" class="btn btn-primary btn-sm" type="button">
+            <svg class="icon"><use href="#i-plus"/></svg>Add
+          </button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- ===== OVERVIEW ===== -->
+        <section class="page" id="page-overview">
+          <div class="page-head">
+            <div>
+              <h1>Overview</h1>
+              <p class="page-sub">Here's where your money went this month.</p>
+            </div>
+            <div class="month-switcher">
+              <button id="monthPrev" class="icon-btn bordered" type="button" aria-label="Previous month"><svg class="icon"><use href="#i-left"/></svg></button>
+              <span id="monthLabel" class="month-label">â€”</span>
+              <button id="monthNext" class="icon-btn bordered" type="button" aria-label="Next month"><svg class="icon"><use href="#i-right"/></svg></button>
+              <button id="monthThis" class="btn btn-ghost btn-sm" type="button" hidden>This month</button>
+            </div>
+          </div>
+
+          <div class="stat-grid">
+            <article class="stat-card stat-income">
+              <div class="stat-top">
+                <span class="stat-icon"><svg class="icon"><use href="#i-arrow-in"/></svg></span>
+                <span class="stat-label">Money in</span>
+              </div>
+              <strong id="statIncome" class="stat-value">RM 0.00</strong>
+              <span id="statIncomeDelta" class="stat-delta">â€”</span>
+            </article>
+            <article class="stat-card stat-expense">
+              <div class="stat-top">
+                <span class="stat-icon"><svg class="icon"><use href="#i-arrow-out"/></svg></span>
+                <span class="stat-label">Money out</span>
+              </div>
+              <strong id="statExpense" class="stat-value">RM 0.00</strong>
+              <span id="statExpenseDelta" class="stat-delta">â€”</span>
+            </article>
+            <article class="stat-card stat-saved">
+              <div class="stat-top">
+                <span class="stat-icon"><svg class="icon"><use href="#i-bank"/></svg></span>
+                <span class="stat-label">Saved</span>
+              </div>
+              <strong id="statSaved" class="stat-value">RM 0.00</strong>
+              <span id="statSavedDelta" class="stat-delta">â€”</span>
+            </article>
+            <article class="stat-card stat-rate">
+              <div class="stat-top">
+                <span class="stat-icon"><svg class="icon"><use href="#i-percent"/></svg></span>
+                <span class="stat-label">Savings rate</span>
+              </div>
+              <strong id="statRate" class="stat-value">0%</strong>
+              <span class="stat-delta" id="statRateSub">of money in kept</span>
+            </article>
+          </div>
+
+          <div class="chart-grid">
+            <article class="card chart-card donut-card">
+              <div class="card-head">
+                <div>
+                  <h2>Spending by category</h2>
+                  <p id="donutSub" class="card-sub">â€”</p>
+                </div>
+              </div>
+              <div class="donut-wrap">
+                <canvas id="donutCanvas" aria-label="Spending by category chart"></canvas>
+                <div class="donut-center">
+                  <span>Spent</span>
+                  <strong id="donutTotal">RM 0.00</strong>
+                </div>
+                <div id="donutEmpty" class="chart-empty" hidden>
+                  <p>No spending recorded this month.</p>
+                </div>
+              </div>
+              <ul id="categoryLegend" class="legend"></ul>
+            </article>
+
+            <article class="card chart-card">
+              <div class="card-head">
+                <div>
+                  <h2>Money in vs money out</h2>
+                  <p class="card-sub">Last 6 months</p>
+                </div>
+                <div class="legend-inline">
+                  <span><i class="dot dot-in"></i>In</span>
+                  <span><i class="dot dot-out"></i>Out</span>
+                </div>
+              </div>
+              <div class="bar-wrap">
+                <canvas id="barCanvas" aria-label="Income versus spending chart"></canvas>
+                <div id="barEmpty" class="chart-empty" hidden><p>Add a few transactions to see the trend.</p></div>
+              </div>
+            </article>
+          </div>
+
+          <article class="card recent-card">
+            <div class="card-head">
+              <div>
+                <h2>Recent transactions</h2>
+                <p class="card-sub" id="recentSub">â€”</p>
+              </div>
+              <button id="viewAllBtn" class="link-btn" type="button">View all <svg class="icon"><use href="#i-right"/></svg></button>
+            </div>
+            <div id="recentList" class="tx-list compact"></div>
+            <div id="recentEmpty" class="empty" hidden>
+              <span class="empty-icon"><svg class="icon"><use href="#i-wallet"/></svg></span>
+              <h3>Nothing recorded yet</h3>
+              <p>Add your first transaction to start seeing the picture.</p>
+              <button class="btn btn-primary btn-sm" data-open-add type="button"><svg class="icon"><use href="#i-plus"/></svg>Add transaction</button>
+            </div>
+          </article>
+        </section>
+
+        <!-- ===== TRANSACTIONS ===== -->
+        <section class="page" id="page-transactions" hidden>
+          <div class="page-head">
+            <div>
+              <h1>Transactions</h1>
+              <p class="page-sub">Everything that came in and went out.</p>
+            </div>
+            <button class="btn btn-primary" id="addTxBtn" type="button"><svg class="icon"><use href="#i-plus"/></svg>Add transaction</button>
+          </div>
+
+          <div class="card filter-card">
+            <div class="filter-month">
+              <button id="txMonthPrev" class="icon-btn bordered" type="button" aria-label="Previous month"><svg class="icon"><use href="#i-left"/></svg></button>
+              <span id="txMonthLabel" class="month-label">â€”</span>
+              <button id="txMonthNext" class="icon-btn bordered" type="button" aria-label="Next month"><svg class="icon"><use href="#i-right"/></svg></button>
+              <button id="txAllTime" class="btn btn-ghost btn-sm" type="button">All time</button>
+            </div>
+            <div class="filter-fields">
+              <label class="select-wrap">
+                <span class="sr-only">Type</span>
+                <select id="filterType">
+                  <option value="all">All types</option>
+                  <option value="income">Money in</option>
+                  <option value="expense">Money out</option>
+                </select>
+              </label>
+              <label class="select-wrap">
+                <span class="sr-only">Category</span>
+                <select id="filterCategory"><option value="all">All categories</option></select>
+              </label>
+              <label class="search-wrap">
+                <span class="sr-only">Search notes</span>
+                <input id="filterSearch" type="search" placeholder="Search notesâ€¦" />
+              </label>
+            </div>
+          </div>
+
+          <div class="card tx-card">
+            <div id="txList" class="tx-list"></div>
+            <div id="txEmpty" class="empty" hidden>
+              <span class="empty-icon"><svg class="icon"><use href="#i-swap"/></svg></span>
+              <h3>No transactions here</h3>
+              <p>Try another month or filter, or add a new transaction.</p>
+              <button class="btn btn-primary btn-sm" data-open-add type="button"><svg class="icon"><use href="#i-plus"/></svg>Add transaction</button>
+            </div>
+            <div class="tx-foot">
+              <span id="txCount" class="muted">0 transactions</span>
+              <span class="tx-foot-totals">
+                <span class="foot-in">In <strong id="txTotalIn">RM 0.00</strong></span>
+                <span class="foot-out">Out <strong id="txTotalOut">RM 0.00</strong></span>
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== CATEGORIES ===== -->
+        <section class="page" id="page-categories" hidden>
+          <div class="page-head">
+            <div>
+              <h1>Categories</h1>
+              <p class="page-sub">Make them fit your life â€” add, rename or recolour any time.</p>
+            </div>
+            <button class="btn btn-primary" id="addCategoryBtn" type="button"><svg class="icon"><use href="#i-plus"/></svg>New category</button>
+          </div>
+
+          <div class="cat-sections">
+            <div>
+              <div class="section-title"><h2>Money out</h2><span id="expenseCatCount" class="count-pill">0</span></div>
+              <div id="expenseCatGrid" class="cat-grid"></div>
+            </div>
+            <div>
+              <div class="section-title"><h2>Money in</h2><span id="incomeCatCount" class="count-pill">0</span></div>
+              <div id="incomeCatGrid" class="cat-grid"></div>
+            </div>
+          </div>
+          <div id="categoryEmpty" class="empty card" hidden>
+            <span class="empty-icon"><svg class="icon"><use href="#i-tag"/></svg></span>
+            <h3>No categories yet</h3>
+            <p>Create categories like Food, Transport or Salary so every ringgit has a home.</p>
+            <button class="btn btn-primary btn-sm" data-open-category type="button"><svg class="icon"><use href="#i-plus"/></svg>New category</button>
+          </div>
+        </section>
+
+        <!-- ===== SETTINGS ===== -->
+        <section class="page" id="page-settings" hidden>
+          <div class="page-head">
+            <div>
+              <h1>Settings</h1>
+              <p class="page-sub">Your account, appearance and data.</p>
+            </div>
+          </div>
+
+          <div class="settings-grid">
+            <article class="card settings-card">
+              <h2>Account</h2>
+              <div class="account-row">
+                <span id="settingsAvatar" class="avatar avatar-lg">U</span>
+                <div class="account-meta">
+                  <strong id="settingsEmail">â€”</strong>
+                  <span id="settingsMode" class="muted">â€”</span>
+                </div>
+              </div>
+              <p class="muted small">Your records are tied to this account and protected by row-level security.</p>
+              <button id="signOutSettings" class="btn btn-ghost" type="button"><svg class="icon"><use href="#i-logout"/></svg>Sign out</button>
+            </article>
+
+            <article class="card settings-card">
+              <h2>Appearance</h2>
+              <p class="muted small">Choose how Duit looks on this device.</p>
+              <div class="theme-seg" role="group" aria-label="Theme">
+                <button type="button" data-theme-set="light"><svg class="icon"><use href="#i-sun"/></svg>Light</button>
+                <button type="button" data-theme-set="dark"><svg class="icon"><use href="#i-moon"/></svg>Dark</button>
+              </div>
+            </article>
+
+            <article class="card settings-card settings-wide">
+              <h2>Your data</h2>
+              <p class="muted small">Take a copy any time. CSV opens in Excel or Google Sheets; the JSON backup restores everything.</p>
+              <div class="settings-actions">
+                <button id="exportCsvBtn" class="btn btn-ghost" type="button"><svg class="icon"><use href="#i-download"/></svg>Export CSV</button>
+                <button id="backupBtn" class="btn btn-ghost" type="button"><svg class="icon"><use href="#i-download"/></svg>Backup JSON</button>
+                <button id="restoreBtn" class="btn btn-ghost" type="button"><svg class="icon"><use href="#i-upload"/></svg>Restore backup</button>
+                <input id="restoreInput" type="file" accept="application/json,.json" hidden />
+              </div>
+              <p class="muted small">Restoring a backup replaces all current transactions and categories in this account.</p>
+            </article>
+
+            <article class="card settings-card settings-wide">
+              <h2>How the numbers work</h2>
+              <ul class="info-list">
+                <li><span>Money in</span><span>Income recorded in the selected month</span></li>
+                <li><span>Money out</span><span>Expenses recorded in the selected month</span></li>
+                <li><span>Saved</span><span>Money in minus money out</span></li>
+                <li><span>Savings rate</span><span>Saved divided by money in</span></li>
+                <li><span>Currency</span><span>Malaysian Ringgit (RM)</span></li>
+              </ul>
+            </article>
+          </div>
+        </section>
+      </main>
+
+      <nav class="bottom-nav" aria-label="Main">
+        <button class="nav-item is-active" data-page="overview">
+          <svg class="icon"><use href="#i-home"/></svg><span>Overview</span>
+        </button>
+        <button class="nav-item" data-page="transactions">
+          <svg class="icon"><use href="#i-swap"/></svg><span>Transactions</span>
+        </button>
+        <button class="nav-item" data-page="categories">
+          <svg class="icon"><use href="#i-tag"/></svg><span>Categories</span>
+        </button>
+        <button class="nav-item" data-page="settings">
+          <svg class="icon"><use href="#i-gear"/></svg><span>Settings</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- ============ DIALOGS ============ -->
+  <dialog id="txDialog" class="dialog">
+    <form id="txForm" method="dialog" novalidate>
+      <div class="dialog-head">
+        <h2 id="txModalTitle">Add transaction</h2>
+        <button type="button" class="icon-btn" data-close-dialog aria-label="Close"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+
+      <div class="type-toggle" role="group" aria-label="Transaction type">
+        <label class="type-opt type-opt-out">
+          <input type="radio" name="txType" value="expense" checked />
+          <span><svg class="icon"><use href="#i-arrow-out"/></svg>Money out</span>
+        </label>
+        <label class="type-opt type-opt-in">
+          <input type="radio" name="txType" value="income" />
+          <span><svg class="icon"><use href="#i-arrow-in"/></svg>Money in</span>
+        </label>
+      </div>
+
+      <label class="field">
+        <span class="field-label">Amount</span>
+        <span class="input-affix amount-affix">
+          <span class="affix-prefix">RM</span>
+          <input id="txAmount" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0.00" required />
+        </span>
+      </label>
+
+      <div class="field-row">
+        <label class="field">
+          <span class="field-label">Category</span>
+          <select id="txCategory"></select>
+        </label>
+        <label class="field">
+          <span class="field-label">Date</span>
+          <input id="txDate" type="date" required />
+        </label>
+      </div>
+
+      <label class="field">
+        <span class="field-label">Note <span class="field-hint">optional</span></span>
+        <input id="txNote" type="text" maxlength="140" placeholder="e.g. Nasi lemak with the team" />
+      </label>
+
+      <button type="button" id="txAddCategoryLink" class="link-btn inline-link">+ Add a category</button>
+
+      <p id="txError" class="form-error" role="alert" hidden></p>
+
+      <div class="dialog-foot">
+        <button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button>
+        <button type="submit" id="txSave" class="btn btn-primary">Save transaction</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="catDialog" class="dialog">
+    <form id="catForm" method="dialog" novalidate>
+      <div class="dialog-head">
+        <h2 id="catModalTitle">New category</h2>
+        <button type="button" class="icon-btn" data-close-dialog aria-label="Close"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+
+      <div class="type-toggle" role="group" aria-label="Category type">
+        <label class="type-opt type-opt-out">
+          <input type="radio" name="catKind" value="expense" checked />
+          <span><svg class="icon"><use href="#i-arrow-out"/></svg>Money out</span>
+        </label>
+        <label class="type-opt type-opt-in">
+          <input type="radio" name="catKind" value="income" />
+          <span><svg class="icon"><use href="#i-arrow-in"/></svg>Money in</span>
+        </label>
+      </div>
+
+      <label class="field">
+        <span class="field-label">Name</span>
+        <input id="catName" type="text" maxlength="40" placeholder="e.g. Groceries" required />
+      </label>
+
+      <div class="field">
+        <span class="field-label">Colour</span>
+        <div class="color-row">
+          <div id="colorSwatches" class="color-swatches"></div>
+          <label class="color-custom" title="Custom colour">
+            <input id="catColor" type="color" value="#f97316" />
+            <span></span>
+          </label>
+        </div>
+      </div>
+
+      <p id="catError" class="form-error" role="alert" hidden></p>
+
+      <div class="dialog-foot">
+        <button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button>
+        <button type="submit" id="catSave" class="btn btn-primary">Save category</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="confirmDialog" class="dialog dialog-sm">
+    <div class="dialog-head">
+      <h2 id="confirmTitle">Are you sure?</h2>
+      <button type="button" class="icon-btn" data-close-dialog aria-label="Close"><svg class="icon"><use href="#i-x"/></svg></button>
+    </div>
+    <p id="confirmText" class="confirm-text">This can't be undone.</p>
+    <div class="dialog-foot">
+      <button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button>
+      <button type="button" id="confirmOk" class="btn btn-danger">Delete</button>
+    </div>
+  </dialog>
+
+  <div id="toastHost" class="toast-host" aria-live="polite"></div>
+
+  <script src="js/config.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
