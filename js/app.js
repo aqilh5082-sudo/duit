@@ -876,6 +876,8 @@ function renderSettings() {
       ? "Demo mode — data stays in this browser"
       : "Cloud sync — available on all your devices";
   }
+  const dataSpace = $("#dataSpaceName");
+  if (dataSpace) dataSpace.textContent = currentSpace()?.name || "this space";
   renderTeam();
 }
 
@@ -1212,19 +1214,23 @@ function exportCsv() {
       rows.push(row);
     });
   const csv = "\uFEFF" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n");
-  downloadFile(`duit-transactions-${todayISO()}.csv`, csv, "text/csv;charset=utf-8");
+  const space = (currentSpace()?.name || "space").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "space";
+  downloadFile(`duit-${space}-transactions-${todayISO()}.csv`, csv, "text/csv;charset=utf-8");
   toast("CSV exported.");
 }
 
 function backupJson() {
+  const space = currentSpace();
   const payload = {
     app: "duit",
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
+    space: space ? { id: space.id, name: space.name } : null,
     categories: state.categories,
     transactions: state.transactions
   };
-  downloadFile(`duit-backup-${todayISO()}.json`, JSON.stringify(payload, null, 2), "application/json");
+  const slug = (space?.name || "space").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "space";
+  downloadFile(`duit-${slug}-backup-${todayISO()}.json`, JSON.stringify(payload, null, 2), "application/json");
   toast("Backup downloaded.");
 }
 
@@ -1267,9 +1273,10 @@ async function restoreBackup(file) {
     const text = await file.text();
     const parsed = JSON.parse(text);
     const { categories, transactions } = validateBackup(parsed);
+    const spaceName = currentSpace()?.name || "this space";
     askConfirm({
       title: "Restore this backup?",
-      text: `This replaces all current data with ${categories.length} categories and ${transactions.length} transactions. This cannot be undone.`,
+      text: `This replaces the data in “${spaceName}” with ${categories.length} categories and ${transactions.length} transactions. Your other spaces won’t be affected. This cannot be undone.`,
       okText: "Restore",
       onOk: async () => {
         await state.store.replaceAll(state.spaceId, { categories, transactions });

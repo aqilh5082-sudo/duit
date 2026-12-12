@@ -1,14 +1,16 @@
-# Duit — personal money tracker
+# Duit — money tracker
 
-A clean, fast personal finance website: record money in and money out, sort spending into your own categories, and see totals, savings and charts — in Malaysian Ringgit (RM).
+A clean, fast money-tracking website: record money in and money out, sort spending into your own categories, and see totals, savings and charts — in Malaysian Ringgit (RM).
 
 - **Money in / money out** with dates, notes and custom categories
 - **Overview** with monthly totals, savings, savings rate and month-over-month changes
 - **Charts**: spending by category (donut) and 6-month money-in vs money-out (bars)
 - **Transactions** page with filters (month, type, category, search), edit and delete
-- **Categories** you fully control: name, colour, income or expense
+- **Categories** - create, rename, recolour or delete. Deleting a category keeps its transactions and moves them to **Uncategorized**.
+- **Team spaces**: create a shared space, invite people with a code, and see who added each record
 - **Cloud sync** across phone and computer with a private account (Supabase)
-- **Backups**: CSV export for Excel/Google Sheets, JSON backup and restore
+- **Teams** - Settings -> **Your space**: create a team, copy the invite code, or join with a code. Shared spaces show everyone's records and who added each one.
+- **Backups** - Settings -> **Export CSV**, **Backup JSON**, **Restore backup**. Backups apply to the space you're viewing; restoring replaces that space's records (your other spaces are not affected). Keep the file somewhere safe.
 - **Demo mode** so you can try everything without signing up
 - Responsive layout, light and dark mode
 
@@ -82,7 +84,7 @@ Duit is published for free on **GitHub Pages**:
 - Site: <https://aqilh5082-sudo.github.io/duit/>
 - Repository: <https://github.com/aqilh5082-sudo/duit> (branch `main`, folder `/`)
 
-Share the site link with anyone — they can create their own account, and each account only sees its own records.
+Share the site link with anyone. Each person gets a private personal space, and you can also create a shared team space and invite others with a code.
 
 **To publish a change:** edit the files in the repository (or use **Add file → Upload files** to upload the folder again) and commit to `main`. GitHub Pages rebuilds automatically in about a minute; then reload the site.
 
@@ -102,13 +104,14 @@ After deploying:
 
 ## 4. Using Duit
 
-- **Add a transaction** — the + button on Overview/Transactions (or “Add” on mobile). Choose Money out or Money in, amount, category, date and an optional note.
-- **Browse months** — use the ‹ › arrows on Overview. Totals, the donut and the recent list follow the selected month; the bar chart shows the six months ending there.
-- **Filters** — on Transactions: month (or **All time**), type, category, and a search across notes and category names.
-- **Categories** — create, rename, recolour or delete. Deleting a category keeps its transactions and moves them to **Uncategorized**.
-- **Saved / savings rate** — Saved = money in − money out for the month; the rate is Saved ÷ money in.
-- **Backups** — Settings → **Export CSV**, **Backup JSON**, **Restore backup**. Restoring replaces all current records in the signed-in account, so keep the file somewhere safe.
-- **Dark mode** — toggle in the sidebar (or Settings → Appearance). The choice is remembered per device.
+- **Add a transaction** - the + button on Overview/Transactions (or "Add" on mobile). Choose Money out or Money in, amount, category, date and an optional note.
+- **Browse months** - use the < > arrows on Overview. Totals, the donut and the recent list follow the selected month; the bar chart shows the six months ending there.
+- **Filters** - on Transactions: month (or **All time**), type, category, and a search across notes and category names.
+- **Categories** - create, rename, recolour or delete. Deleting a category keeps its transactions and moves them to **Uncategorized**.
+- **Saved / savings rate** - Saved = money in - money out for the month; the rate is Saved / money in.
+- **Teams** - Settings -> **Your space**: create a team, copy the invite code, or join with a code. Shared spaces show everyone's records and who added each one.
+- **Backups** - Settings -> **Export CSV**, **Backup JSON**, **Restore backup**. Backups apply to the space you're viewing; restoring replaces that space's records (your other spaces are not affected). Keep the file somewhere safe.
+- **Dark mode** - toggle in the sidebar (or Settings -> Appearance). The choice is remembered per device.
 
 ---
 

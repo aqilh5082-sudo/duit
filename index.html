@@ -516,14 +516,14 @@
 
             <article class="card settings-card settings-wide">
               <h2>Your data</h2>
-              <p class="muted small">Take a copy any time. CSV opens in Excel or Google Sheets; the JSON backup restores everything.</p>
+              <p class="muted small">Take a copy any time. CSV opens in Excel or Google Sheets. Backups are for the space you’re currently viewing: <strong id="dataSpaceName">this space</strong>.</p>
               <div class="settings-actions">
                 <button id="exportCsvBtn" class="btn btn-ghost" type="button"><svg class="icon"><use href="#i-download"/></svg>Export CSV</button>
                 <button id="backupBtn" class="btn btn-ghost" type="button"><svg class="icon"><use href="#i-download"/></svg>Backup JSON</button>
                 <button id="restoreBtn" class="btn btn-ghost" type="button"><svg class="icon"><use href="#i-upload"/></svg>Restore backup</button>
                 <input id="restoreInput" type="file" accept="application/json,.json" hidden />
               </div>
-              <p class="muted small">Restoring a backup replaces all current transactions and categories in this account.</p>
+              <p class="muted small">Restoring a backup replaces the transactions and categories in this space (not your other spaces).</p>
             </article>
 
             <article class="card settings-card settings-wide">
