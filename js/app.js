@@ -79,9 +79,14 @@ function cssVar(name) {
 
 /* ---------------- state ---------------- */
 
+const SPACE_KEY = "duit.space";
+
 const state = {
   store: null,
   user: null,
+  spaces: [],
+  spaceId: null,
+  members: [],
   categories: [],
   transactions: [],
   page: "overview",
@@ -94,13 +99,32 @@ const state = {
   editingCategoryId: null,
   confirmAction: null,
   authMode: "signin",
-  theme: "light"
+  theme: "light",
+  unsubscribe: null
 };
 
 /* ---------------- data helpers ---------------- */
 
 function categoryById(id) {
   return state.categories.find((c) => c.id === id) || null;
+}
+function currentSpace() {
+  return state.spaces.find((s) => s.id === state.spaceId) || null;
+}
+function currentMember() {
+  return state.members.find((m) => m.user_id === state.user?.id) || null;
+}
+function isSpaceOwner() {
+  const space = currentSpace();
+  return !!space && (space.role === "owner" || space.owner_id === state.user?.id);
+}
+function isSharedSpace() {
+  return state.members.length > 1;
+}
+function memberName(userId) {
+  const member = state.members.find((m) => m.user_id === userId);
+  const name = member?.display_name || (member?.email ? member.email.split("@")[0] : "");
+  return name || "Member";
 }
 function categoryTransactionsCount(id) {
   return state.transactions.filter((t) => t.category_id === id).length;
@@ -196,10 +220,14 @@ function showApp() {
 async function startWorkspace() {
   state.user = state.store.getUser();
   try {
-    if (state.store.mode === "cloud" && typeof state.store.ensureSeedCategories === "function") {
-      await state.store.ensureSeedCategories();
+    if (state.store.mode === "cloud" && typeof state.store.ensurePersonalSpace === "function") {
+      await state.store.ensurePersonalSpace();
     }
-    await refreshData();
+    state.spaces = await state.store.loadSpaces();
+    const saved = localStorage.getItem(SPACE_KEY);
+    const startId = state.spaces.some((s) => s.id === saved) ? saved : state.spaces[0]?.id;
+    if (!startId) throw new Error("No space was found for this account.");
+    await loadSpaceData(startId);
   } catch (err) {
     console.error(err);
     toast("Could not load your records: " + err.message, "error");
@@ -215,12 +243,92 @@ async function startWorkspace() {
   renderEverything();
   showApp();
   requestAnimationFrame(() => renderCharts());
+  startRealtime();
 }
 
-async function refreshData() {
-  const data = await state.store.loadAll();
+async function loadSpaceData(spaceId) {
+  const store = state.store;
+  if (typeof store.ensureSeedCategories === "function") {
+    await store.ensureSeedCategories(spaceId);
+  }
+  const [data, members] = await Promise.all([
+    store.loadAll(spaceId),
+    typeof store.loadMembers === "function" ? store.loadMembers(spaceId) : Promise.resolve([])
+  ]);
+  state.spaceId = spaceId;
+  localStorage.setItem(SPACE_KEY, spaceId);
   state.categories = data.categories || [];
   state.transactions = data.transactions || [];
+  state.members = members || [];
+}
+
+async function switchSpace(spaceId) {
+  if (!spaceId || spaceId === state.spaceId) return;
+  try {
+    await loadSpaceData(spaceId);
+    state.filters = { ...state.filters, category: "all" };
+    const catSelect = $("#filterCategory");
+    if (catSelect) catSelect.value = "all";
+    renderEverything();
+    requestAnimationFrame(() => renderCharts());
+    startRealtime();
+  } catch (err) {
+    toast("Could not open that space: " + err.message, "error");
+  }
+}
+
+async function refreshSpaces(preferredId) {
+  state.spaces = await state.store.loadSpaces();
+  if (!state.spaces.length) {
+    await state.store.createSpace("My money");
+    state.spaces = await state.store.loadSpaces();
+  }
+  const exists = (id) => id && state.spaces.some((s) => s.id === id);
+  const target = exists(preferredId) ? preferredId : exists(state.spaceId) ? state.spaceId : state.spaces[0].id;
+  await loadSpaceData(target);
+  renderEverything();
+  requestAnimationFrame(() => renderCharts());
+  startRealtime();
+}
+
+/* ---------------- live updates ---------------- */
+
+let refreshTimer = null;
+let refreshing = false;
+
+function startRealtime() {
+  if (state.unsubscribe) {
+    try { state.unsubscribe(); } catch (err) { /* already closed */ }
+    state.unsubscribe = null;
+  }
+  if (!state.store || typeof state.store.subscribe !== "function" || !state.spaceId) return;
+  const spaceId = state.spaceId;
+  state.unsubscribe = state.store.subscribe(spaceId, () => {
+    if (spaceId !== state.spaceId) return;
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(() => refreshFromServer(spaceId), 650);
+  });
+}
+
+async function refreshFromServer(spaceId) {
+  if (refreshing || !state.store || spaceId !== state.spaceId) return;
+  refreshing = true;
+  try {
+    const [data, members] = await Promise.all([
+      state.store.loadAll(spaceId),
+      typeof state.store.loadMembers === "function" ? state.store.loadMembers(spaceId) : Promise.resolve(state.members)
+    ]);
+    if (spaceId !== state.spaceId) return;
+    state.categories = data.categories || [];
+    state.transactions = data.transactions || [];
+    state.members = members || [];
+    renderEverything();
+    if (state.page === "overview") requestAnimationFrame(() => renderCharts());
+  } catch (err) {
+    console.warn("Could not refresh records:", err);
+  } finally {
+    refreshing = false;
+  }
 }
 
 /* ---------------- auth ---------------- */
@@ -336,6 +444,7 @@ function renderEverything() {
 }
 
 function renderHeader() {
+  renderSpaces();
   const email = state.user?.email || "—";
   $("#userEmail").textContent = email;
   $("#userInitial").textContent = initial(email);
@@ -349,6 +458,18 @@ function renderHeader() {
   $("#monthThis").hidden = state.month === currentMonthKey();
   $("#txMonthLabel").textContent = state.txAllTime ? "All time" : monthLabel(state.txMonth);
   $("#txAllTime").classList.toggle("is-active", state.txAllTime);
+}
+
+function renderSpaces() {
+  const options = state.spaces
+    .map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`)
+    .join("");
+  $$("#spaceSelect, #spaceSelectMobile").forEach((sel) => {
+    sel.innerHTML = options;
+    sel.value = state.spaceId || "";
+  });
+  const badge = $("#spaceMemberBadge");
+  if (badge) badge.textContent = isSharedSpace() ? `${state.members.length} people` : "Just you";
 }
 
 function renderOverview() {
@@ -391,7 +512,7 @@ function renderOverview() {
 
   const recent = transactionsInMonth(state.month).slice(0, 5);
   const recentSub = $("#recentSub");
-  recentSub.textContent = monthLabel(state.month);
+  recentSub.textContent = monthLabel(state.month) + (isSharedSpace() ? ` · shared with ${state.members.length} people` : "");
   const recentList = $("#recentList");
   const recentEmpty = $("#recentEmpty");
   if (recent.length) {
@@ -458,12 +579,15 @@ function txItemHTML(t) {
   const color = safeColor(cat?.color);
   const name = cat?.name || "Uncategorized";
   const isIncome = t.kind === "income";
+  const byName = isSharedSpace() && t.created_by
+    ? (t.created_by === state.user?.id ? "You" : memberName(t.created_by))
+    : "";
   return `<div class="tx-item" data-tx-id="${esc(t.id)}">
     <div class="tx-main">
       <span class="tx-badge ${isIncome ? "is-income" : "is-expense"}" style="background:color-mix(in srgb, ${color} 15%, transparent);color:${color}">${esc(initial(name))}</span>
       <div class="tx-info">
         <span class="tx-title">${esc(name)}</span>
-        <span class="tx-sub">${esc(formatTxDate(t.occurred_on))}${t.note ? `<span class="sep">·</span>${esc(t.note)}` : ""}</span>
+        <span class="tx-sub">${esc(formatTxDate(t.occurred_on))}${t.note ? `<span class="sep">·</span>${esc(t.note)}` : ""}${byName ? `<span class="sep">·</span><span class="tx-by">by ${esc(byName)}</span>` : ""}</span>
       </div>
     </div>
     <span class="tx-amount ${isIncome ? "is-income" : "is-expense"}">${isIncome ? "+" : "−"} ${money(t.amount)}</span>
@@ -752,6 +876,68 @@ function renderSettings() {
       ? "Demo mode — data stays in this browser"
       : "Cloud sync — available on all your devices";
   }
+  renderTeam();
+}
+
+function renderTeam() {
+  const space = currentSpace();
+  const card = $("#teamCard");
+  if (card) card.hidden = !space;
+  if (!space) return;
+
+  const owner = isSpaceOwner();
+  const nameInput = $("#teamNameInput");
+  if (nameInput && document.activeElement !== nameInput) nameInput.value = space.name;
+
+  const role = $("#teamRoleBadge");
+  if (role) {
+    role.textContent = owner ? "Owner" : "Member";
+    role.classList.toggle("is-owner", owner);
+  }
+
+  const code = space.invite_code || "—";
+  const codeEl = $("#inviteCode");
+  if (codeEl) codeEl.textContent = code;
+  const dialogCode = $("#inviteDialogCode");
+  if (dialogCode) dialogCode.textContent = code;
+  const dialogName = $("#inviteSpaceName");
+  if (dialogName) dialogName.textContent = space.name;
+
+  const count = $("#memberCount");
+  if (count) count.textContent = state.members.length;
+  const list = $("#teamMembers");
+  if (list) list.innerHTML = state.members.map(memberRowHTML).join("");
+
+  if (nameInput) nameInput.disabled = !owner;
+  const renameBtn = $("#teamRenameBtn");
+  if (renameBtn) renameBtn.hidden = !owner;
+  const leaveBtn = $("#leaveSpaceBtn");
+  if (leaveBtn) leaveBtn.hidden = owner;
+  const deleteBtn = $("#deleteSpaceBtn");
+  if (deleteBtn) deleteBtn.hidden = !owner;
+
+  const me = currentMember();
+  const nameField = $("#displayNameInput");
+  if (nameField && document.activeElement !== nameField) {
+    nameField.value = me?.display_name || "";
+  }
+}
+
+function memberRowHTML(m) {
+  const space = currentSpace();
+  const isMe = m.user_id === state.user?.id;
+  const owner = space?.owner_id === m.user_id;
+  const name = m.display_name || (m.email ? m.email.split("@")[0] : "Member");
+  const canRemove = isSpaceOwner() && !owner && !isMe;
+  return `<div class="member-row">
+    <span class="avatar">${esc(initial(name))}</span>
+    <div class="member-meta">
+      <strong>${esc(name)}${isMe && name !== "You" ? `<span class="you-tag">you</span>` : ""}</strong>
+      <span>${esc(m.email || "")}</span>
+    </div>
+    <span class="role-badge${owner ? " is-owner" : ""}">${owner ? "Owner" : "Member"}</span>
+    ${canRemove ? `<button class="icon-btn danger" type="button" data-remove-member="${esc(m.user_id)}" title="Remove from team" aria-label="Remove ${esc(name)}"><svg class="icon"><use href="#i-x"/></svg></button>` : ""}
+  </div>`;
 }
 
 /* ---------------- transaction dialog ---------------- */
@@ -837,7 +1023,7 @@ async function saveTransaction(event) {
       state.transactions = sortTxList(state.transactions.map((t) => (t.id === updated.id ? updated : t)));
       toast("Transaction updated.");
     } else {
-      const created = await state.store.addTransaction(payload);
+      const created = await state.store.addTransaction({ ...payload, space_id: state.spaceId });
       state.transactions = sortTxList([...state.transactions, created]);
       toast("Transaction added.");
     }
@@ -855,9 +1041,12 @@ function askDeleteTransaction(id) {
   const tx = state.transactions.find((t) => t.id === id);
   if (!tx) return;
   const cat = categoryById(tx.category_id)?.name || "Uncategorized";
+  const by = isSharedSpace() && tx.created_by && tx.created_by !== state.user?.id
+    ? ` Added by ${memberName(tx.created_by)}.`
+    : "";
   askConfirm({
     title: "Delete this transaction?",
-    text: `${cat} · ${money(tx.amount)} on ${formatTxDate(tx.occurred_on)}. This cannot be undone.`,
+    text: `${cat} · ${money(tx.amount)} on ${formatTxDate(tx.occurred_on)}.${by} This cannot be undone.`,
     okText: "Delete",
     onOk: async () => {
       await state.store.deleteTransaction(id);
@@ -931,7 +1120,7 @@ async function saveCategory(event) {
       saved = updated;
       toast("Category updated.");
     } else {
-      const created = await state.store.addCategory({ name, kind, color });
+      const created = await state.store.addCategory({ name, kind, color, space_id: state.spaceId });
       state.categories = [...state.categories, created];
       saved = created;
       toast("Category added.");
@@ -955,9 +1144,9 @@ function askDeleteCategory(id) {
   const count = categoryTransactionsCount(id);
   askConfirm({
     title: `Delete “${category.name}”?`,
-    text: count
+    text: (count
       ? `${count} transaction${count === 1 ? "" : "s"} will become Uncategorized. Your records won't be deleted.`
-      : "This category isn't used by any transactions.",
+      : "This category isn't used by any transactions.") + (isSharedSpace() ? " Everyone in this team uses this category." : ""),
     okText: "Delete",
     onOk: async () => {
       await state.store.deleteCategory(id);
@@ -1005,17 +1194,22 @@ function exportCsv() {
     toast("There are no transactions to export yet.", "error");
     return;
   }
-  const rows = [["Date", "Type", "Category", "Amount (MYR)", "Note"]];
+  const shared = isSharedSpace();
+  const rows = [shared
+    ? ["Date", "Type", "Category", "Amount (MYR)", "Note", "Added by"]
+    : ["Date", "Type", "Category", "Amount (MYR)", "Note"]];
   [...state.transactions]
     .sort((a, b) => a.occurred_on.localeCompare(b.occurred_on))
     .forEach((t) => {
-      rows.push([
+      const row = [
         t.occurred_on,
         t.kind === "income" ? "Income" : "Expense",
         categoryById(t.category_id)?.name || "Uncategorized",
         Number(t.amount).toFixed(2),
         t.note || ""
-      ]);
+      ];
+      if (shared) row.push(t.created_by === state.user?.id ? "You" : memberName(t.created_by));
+      rows.push(row);
     });
   const csv = "\uFEFF" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n");
   downloadFile(`duit-transactions-${todayISO()}.csv`, csv, "text/csv;charset=utf-8");
@@ -1038,10 +1232,13 @@ function validateBackup(parsed) {
   if (!parsed || !Array.isArray(parsed.categories) || !Array.isArray(parsed.transactions)) {
     throw new Error("This file doesn't look like a Duit backup.");
   }
+  const categoryIdMap = new Map();
   const categories = parsed.categories.map((c) => {
     if (!c || typeof c.name !== "string" || !c.name.trim()) throw new Error("A category in the backup is invalid.");
+    const id = uid();
+    if (typeof c.id === "string" && c.id) categoryIdMap.set(c.id, id);
     return {
-      id: typeof c.id === "string" && c.id ? c.id : uid(),
+      id,
       name: c.name.trim().slice(0, 40),
       kind: c.kind === "income" ? "income" : "expense",
       color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : "#64748b",
@@ -1053,10 +1250,10 @@ function validateBackup(parsed) {
       throw new Error("A transaction in the backup is invalid.");
     }
     return {
-      id: typeof t.id === "string" && t.id ? t.id : uid(),
+      id: uid(),
       amount: Math.round(Number(t.amount) * 100) / 100,
       kind: t.kind === "income" ? "income" : "expense",
-      category_id: t.category_id || null,
+      category_id: categoryIdMap.get(t.category_id) || null,
       note: String(t.note || "").slice(0, 140),
       occurred_on: t.occurred_on,
       created_at: t.created_at || new Date().toISOString()
@@ -1075,8 +1272,8 @@ async function restoreBackup(file) {
       text: `This replaces all current data with ${categories.length} categories and ${transactions.length} transactions. This cannot be undone.`,
       okText: "Restore",
       onOk: async () => {
-        await state.store.replaceAll({ categories, transactions });
-        await refreshData();
+        await state.store.replaceAll(state.spaceId, { categories, transactions });
+        await refreshFromServer(state.spaceId);
         renderEverything();
         toast("Backup restored.");
       }
@@ -1102,6 +1299,184 @@ function toast(message, type = "success") {
   }, 3600);
 }
 
+/* ---------------- spaces & team ---------------- */
+
+function openInviteDialog() {
+  const space = currentSpace();
+  if (!space) return;
+  $("#inviteSpaceName").textContent = space.name;
+  $("#inviteDialogCode").textContent = space.invite_code || "—";
+  const dialog = $("#inviteDialog");
+  if (!dialog.open) dialog.showModal();
+}
+
+async function copyInviteCode() {
+  const code = currentSpace()?.invite_code;
+  if (!code) {
+    toast("This space has no invite code yet.", "error");
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(code);
+    toast("Invite code copied.");
+  } catch (err) {
+    const area = document.createElement("textarea");
+    area.value = code;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    try {
+      document.execCommand("copy");
+      toast("Invite code copied.");
+    } catch (fallbackErr) {
+      toast("Could not copy automatically. The code is " + code, "error");
+    }
+    area.remove();
+  }
+}
+
+async function createTeam() {
+  const input = $("#newTeamName");
+  const name = input.value.trim();
+  if (!name) {
+    toast("Give your new team a name.", "error");
+    input.focus();
+    return;
+  }
+  const btn = $("#createTeamBtn");
+  btn.disabled = true;
+  try {
+    const space = await state.store.createSpace(name);
+    await refreshSpaces(space?.id || null);
+    input.value = "";
+    toast(`“${name}” is ready. Share its invite code to add people.`);
+  } catch (err) {
+    toast(err.message, "error");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function joinTeam() {
+  const input = $("#joinCodeInput");
+  const code = input.value.trim();
+  if (!code) {
+    toast("Enter the invite code you were given.", "error");
+    input.focus();
+    return;
+  }
+  const btn = $("#joinTeamBtn");
+  btn.disabled = true;
+  try {
+    const space = await state.store.joinSpace(code);
+    await refreshSpaces(space?.id || null);
+    input.value = "";
+    toast(`You joined ${space?.name || "the team"}.`);
+  } catch (err) {
+    toast(err.message, "error");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function renameCurrentSpace() {
+  const space = currentSpace();
+  const name = $("#teamNameInput").value.trim();
+  if (!space) return;
+  if (!name) {
+    toast("Give the space a name.", "error");
+    return;
+  }
+  if (!isSpaceOwner()) {
+    toast("Only the owner can rename this team.", "error");
+    return;
+  }
+  try {
+    await state.store.renameSpace(space.id, name);
+    await refreshSpaces(space.id);
+    toast("Space renamed.");
+  } catch (err) {
+    toast(err.message, "error");
+  }
+}
+
+function leaveCurrentSpace() {
+  const space = currentSpace();
+  if (!space || isSpaceOwner()) return;
+  askConfirm({
+    title: `Leave “${space.name}”?`,
+    text: "You will stop seeing this team's records. Entries you added stay with the team.",
+    okText: "Leave",
+    okClass: "btn-danger",
+    onOk: async () => {
+      await state.store.leaveSpace(space.id);
+      await refreshSpaces(null);
+      toast("You left the team.");
+    }
+  });
+}
+
+function deleteCurrentSpace() {
+  const space = currentSpace();
+  if (!space || !isSpaceOwner()) return;
+  askConfirm({
+    title: `Delete “${space.name}”?`,
+    text: isSharedSpace()
+      ? `This permanently deletes the space and every record inside it for all ${state.members.length} members. This cannot be undone.`
+      : "This permanently deletes the space and every record inside it. This cannot be undone.",
+    okText: "Delete space",
+    okClass: "btn-danger",
+    onOk: async () => {
+      await state.store.deleteSpace(space.id);
+      if (state.spaceId === space.id) state.spaceId = null;
+      await refreshSpaces(null);
+      toast("Space deleted.");
+    }
+  });
+}
+
+function askRemoveMember(userId) {
+  const space = currentSpace();
+  if (!space || !isSpaceOwner()) return;
+  const name = memberName(userId);
+  askConfirm({
+    title: `Remove ${name}?`,
+    text: "They will lose access to this space. Their past entries stay in the records.",
+    okText: "Remove",
+    okClass: "btn-danger",
+    onOk: async () => {
+      await state.store.removeMember(space.id, userId);
+      await refreshSpaces(space.id);
+      toast(`${name} was removed.`);
+    }
+  });
+}
+
+async function saveDisplayName() {
+  const input = $("#displayNameInput");
+  const name = input.value.trim();
+  if (!name) {
+    toast("Enter your display name.", "error");
+    input.focus();
+    return;
+  }
+  const btn = $("#saveNameBtn");
+  btn.disabled = true;
+  try {
+    await state.store.updateProfile(name);
+    const me = currentMember();
+    if (me) me.display_name = name;
+    renderEverything();
+    toast("Display name saved.");
+  } catch (err) {
+    toast(err.message, "error");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 /* ---------------- sign out ---------------- */
 
 async function signOut() {
@@ -1111,10 +1486,18 @@ async function signOut() {
     console.warn(err);
   }
   setDemoMode(false);
+  if (state.unsubscribe) {
+    try { state.unsubscribe(); } catch (err) { /* already closed */ }
+    state.unsubscribe = null;
+  }
   if (state.charts.donut) { state.charts.donut.destroy(); state.charts.donut = null; }
   if (state.charts.bar) { state.charts.bar.destroy(); state.charts.bar = null; }
+  clearTimeout(refreshTimer);
   state.store = null;
   state.user = null;
+  state.spaces = [];
+  state.spaceId = null;
+  state.members = [];
   state.categories = [];
   state.transactions = [];
   state.page = "overview";
@@ -1122,6 +1505,7 @@ async function signOut() {
   state.editingCategoryId = null;
   state.filters = { type: "all", category: "all", search: "" };
   $("#filterSearch").value = "";
+  $("#displayNameInput").value = "";
   $("#authPassword").value = "";
   $$("dialog[open]").forEach((d) => d.close());
   showAuth();
@@ -1191,6 +1575,37 @@ function wireStaticEvents() {
 
   $("#signOutBtn").addEventListener("click", signOut);
   $("#signOutSettings").addEventListener("click", signOut);
+
+  // spaces & team
+  $$("#spaceSelect, #spaceSelectMobile").forEach((sel) => {
+    sel.addEventListener("change", () => switchSpace(sel.value));
+  });
+  $("#inviteBtn").addEventListener("click", openInviteDialog);
+  $("#inviteBtnMobile").addEventListener("click", openInviteDialog);
+  $("#manageSpaceBtn").addEventListener("click", () => {
+    goToPage("settings");
+    requestAnimationFrame(() => $("#teamCard").scrollIntoView({ behavior: "smooth", block: "start" }));
+  });
+  $("#copyInviteBtn").addEventListener("click", copyInviteCode);
+  $("#copyInviteCodeBtn").addEventListener("click", copyInviteCode);
+  $("#createTeamBtn").addEventListener("click", createTeam);
+  $("#joinTeamBtn").addEventListener("click", joinTeam);
+  $("#teamRenameBtn").addEventListener("click", renameCurrentSpace);
+  $("#leaveSpaceBtn").addEventListener("click", leaveCurrentSpace);
+  $("#deleteSpaceBtn").addEventListener("click", deleteCurrentSpace);
+  $("#saveNameBtn").addEventListener("click", saveDisplayName);
+  $("#teamNameInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); renameCurrentSpace(); }
+  });
+  $("#newTeamName").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); createTeam(); }
+  });
+  $("#joinCodeInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); joinTeam(); }
+  });
+  $("#displayNameInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); saveDisplayName(); }
+  });
 
   // theme
   $("#themeToggle").addEventListener("click", toggleTheme);
@@ -1339,6 +1754,9 @@ function wireStaticEvents() {
     const delCat = e.target.closest("[data-delete-cat]");
     if (delCat) { askDeleteCategory(delCat.dataset.deleteCat); return; }
 
+    const removeMember = e.target.closest("[data-remove-member]");
+    if (removeMember) { askRemoveMember(removeMember.dataset.removeMember); return; }
+
     const closeBtn = e.target.closest("[data-close-dialog]");
     if (closeBtn) {
       closeBtn.closest("dialog")?.close();
@@ -1348,5 +1766,13 @@ function wireStaticEvents() {
   // chart loading fallback
   window.addEventListener("load", () => {
     if (state.store) renderCharts();
+  });
+
+  // catch up when the tab comes back, and poll lightly while visible
+  window.addEventListener("focus", () => {
+    if (state.store && state.spaceId) refreshFromServer(state.spaceId);
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && state.store && state.spaceId) refreshFromServer(state.spaceId);
   });
 }

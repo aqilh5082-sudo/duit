@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Duit — Personal Money Tracker</title>
-  <meta name="description" content="Duit is a simple personal money tracker: record money in and out, sort spending into your own categories, and see where your money goes with clear charts." />
+  <title>Duit — Money tracker for you and your team</title>
+  <meta name="description" content="Duit is a simple money tracker: record money in and out, sort spending into your own categories, see clear charts, and share a space with your family or team." />
   <meta name="theme-color" content="#0f766e" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f766e'/%3E%3Ctext x='32' y='45' font-family='Arial,sans-serif' font-size='38' font-weight='700' fill='white' text-anchor='middle'%3ED%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -41,6 +41,10 @@
     <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M9.9 4.2A10.6 10.6 0 0 1 12 4c6.5 0 10 8 10 8a17.6 17.6 0 0 1-2.2 3.2"/><path d="M6.6 6.6A17.3 17.3 0 0 0 2 12s3.5 8 10 8a10.5 10.5 0 0 0 5.4-1.5"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="m2 2 20 20"/></symbol>
     <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8"/></symbol>
     <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="16" r="4"/><path d="m10.8 13.2 8.2-8.2"/><path d="m16 6 2 2"/><path d="m18.5 3.5 2 2"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/></symbol>
   </svg>
 
   <!-- Boot splash -->
@@ -71,6 +75,7 @@
           <li><span class="point-icon"><svg class="icon"><use href="#i-check"/></svg></span>Custom categories for every kind of spending</li>
           <li><span class="point-icon"><svg class="icon"><use href="#i-check"/></svg></span>Clear charts for spending and saving</li>
           <li><span class="point-icon"><svg class="icon"><use href="#i-check"/></svg></span>Syncs across your phone and computer</li>
+          <li><span class="point-icon"><svg class="icon"><use href="#i-check"/></svg></span>Shared team spaces for family or trips</li>
         </ul>
       </div>
 
@@ -138,7 +143,7 @@
           Open <code>js/config.js</code> and paste your Supabase URL and anon key. You can explore the demo meanwhile.
         </p>
 
-        <p class="auth-legal">Your records are private to your account. Duit never asks for bank credentials.</p>
+        <p class="auth-legal">Your personal space is private. Team spaces are visible to their members. Duit never asks for bank credentials.</p>
       </div>
     </div>
   </section>
@@ -149,6 +154,18 @@
       <div class="brand sidebar-brand">
         <span class="brand-mark">D</span>
         <span class="brand-name">duit<span class="brand-dot">.</span></span>
+      </div>
+
+      <div class="space-switcher">
+        <div class="space-switcher-head">
+          <span class="space-label">Space</span>
+          <span id="spaceMemberBadge" class="space-badge">Just you</span>
+        </div>
+        <select id="spaceSelect" class="space-select" aria-label="Choose a space"></select>
+        <div class="space-actions">
+          <button id="inviteBtn" class="btn btn-ghost btn-sm" type="button"><svg class="icon"><use href="#i-users"/></svg>Invite</button>
+          <button id="manageSpaceBtn" class="btn btn-ghost btn-sm" type="button"><svg class="icon"><use href="#i-gear"/></svg>Manage</button>
+        </div>
       </div>
 
       <nav class="nav" aria-label="Main">
@@ -202,6 +219,12 @@
           </button>
         </div>
       </header>
+
+      <div class="mobile-spacebar">
+        <span class="space-label">Space</span>
+        <select id="spaceSelectMobile" class="space-select" aria-label="Choose a space"></select>
+        <button id="inviteBtnMobile" class="icon-btn bordered" type="button" title="Invite to this space" aria-label="Invite to this space"><svg class="icon"><use href="#i-users"/></svg></button>
+      </div>
 
       <main class="content">
         <!-- ===== OVERVIEW ===== -->
@@ -414,6 +437,14 @@
                 </div>
               </div>
               <p class="muted small">Your records are tied to this account and protected by row-level security.</p>
+              <div class="account-name-row">
+                <label class="field compact-field">
+                  <span class="field-label">Display name</span>
+                  <input id="displayNameInput" type="text" maxlength="40" placeholder="e.g. Aqil" />
+                </label>
+                <button id="saveNameBtn" class="btn btn-ghost btn-sm" type="button">Save</button>
+              </div>
+              <p class="muted small">Team members see this name next to the records you add.</p>
               <button id="signOutSettings" class="btn btn-ghost" type="button"><svg class="icon"><use href="#i-logout"/></svg>Sign out</button>
             </article>
 
@@ -424,6 +455,63 @@
                 <button type="button" data-theme-set="light"><svg class="icon"><use href="#i-sun"/></svg>Light</button>
                 <button type="button" data-theme-set="dark"><svg class="icon"><use href="#i-moon"/></svg>Dark</button>
               </div>
+            </article>
+
+            <article class="card settings-card settings-wide" id="teamCard">
+              <div class="team-head">
+                <div>
+                  <h2>Your space</h2>
+                  <p class="muted small">A space holds the money records. A shared space shows the same records to everyone in it.</p>
+                </div>
+                <span id="teamRoleBadge" class="role-badge">Owner</span>
+              </div>
+
+              <div class="team-current">
+                <div class="team-name-row">
+                  <label class="field compact-field grow">
+                    <span class="field-label">Space name</span>
+                    <input id="teamNameInput" type="text" maxlength="40" aria-label="Space name" />
+                  </label>
+                  <button id="teamRenameBtn" class="btn btn-ghost btn-sm" type="button">Rename</button>
+                </div>
+                <div class="invite-box">
+                  <div class="invite-meta">
+                    <span class="field-hint">Invite code</span>
+                    <code id="inviteCode" class="invite-code">—</code>
+                  </div>
+                  <button id="copyInviteBtn" class="btn btn-ghost btn-sm" type="button"><svg class="icon"><use href="#i-copy"/></svg>Copy</button>
+                </div>
+              </div>
+
+              <div>
+                <div class="section-title"><h2>People</h2><span id="memberCount" class="count-pill">0</span></div>
+                <div id="teamMembers" class="member-list"></div>
+              </div>
+
+              <div class="team-forms">
+                <div class="team-form">
+                  <h3>Create a new team</h3>
+                  <p class="muted small">Start a fresh shared space for a household, a trip or a side business.</p>
+                  <div class="inline-form">
+                    <input id="newTeamName" type="text" maxlength="40" placeholder="e.g. Family budget" />
+                    <button id="createTeamBtn" class="btn btn-primary btn-sm" type="button">Create</button>
+                  </div>
+                </div>
+                <div class="team-form">
+                  <h3>Join a team</h3>
+                  <p class="muted small">Got a code from someone? Enter it to share their space.</p>
+                  <div class="inline-form">
+                    <input id="joinCodeInput" type="text" maxlength="24" placeholder="Invite code" />
+                    <button id="joinTeamBtn" class="btn btn-ghost btn-sm" type="button">Join</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="settings-actions team-danger">
+                <button id="leaveSpaceBtn" class="btn btn-ghost" type="button"><svg class="icon"><use href="#i-logout"/></svg>Leave this team</button>
+                <button id="deleteSpaceBtn" class="btn btn-danger" type="button"><svg class="icon"><use href="#i-trash"/></svg>Delete space</button>
+              </div>
+              <p class="muted small">Deleting a space removes its transactions and categories for every member. People keep their own account.</p>
             </article>
 
             <article class="card settings-card settings-wide">
@@ -564,6 +652,24 @@
         <button type="submit" id="catSave" class="btn btn-primary">Save category</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="inviteDialog" class="dialog dialog-sm">
+    <div class="dialog-head">
+      <h2>Invite to <span id="inviteSpaceName">this space</span></h2>
+      <button type="button" class="icon-btn" data-close-dialog aria-label="Close"><svg class="icon"><use href="#i-x"/></svg></button>
+    </div>
+    <p class="confirm-text">Share this code with anyone who should see and add records in this space. They need a Duit account.</p>
+    <div class="invite-panel">
+      <div class="invite-box">
+        <code id="inviteDialogCode" class="invite-code">—</code>
+        <button id="copyInviteCodeBtn" class="btn btn-primary btn-sm" type="button"><svg class="icon"><use href="#i-copy"/></svg>Copy code</button>
+      </div>
+      <p class="muted small">They can join from Settings → Your space → Join a team.</p>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="btn btn-ghost" data-close-dialog>Done</button>
+    </div>
   </dialog>
 
   <dialog id="confirmDialog" class="dialog dialog-sm">
