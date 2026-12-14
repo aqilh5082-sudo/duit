@@ -753,6 +753,43 @@ html[data-theme="dark"] .btn-primary { color: #04211f; }
 .inline-form input:focus { outline: none; border-color: var(--brand); background: var(--surface); box-shadow: 0 0 0 3px var(--brand-ring); }
 .team-danger { margin-top: 4px; }
 .invite-panel { padding: 14px 22px 0; display: flex; flex-direction: column; gap: 10px; }
+.invite-link-box { align-items: stretch; }
+.invite-link {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px; line-height: 1.45; color: var(--brand);
+  overflow-wrap: anywhere; word-break: break-all;
+}
+.invite-box .btn { flex: 0 0 auto; }
+
+/* ---------- public read-only view ---------- */
+
+.readonly-banner {
+  padding: 10px 22px;
+  background: var(--brand-soft);
+  border-bottom: 1px solid var(--border);
+}
+.readonly-banner[hidden] { display: none; }
+.readonly-banner-inner {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  max-width: 1440px; margin: 0 auto;
+}
+.readonly-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--border);
+  color: var(--brand-strong); font-size: 11px; font-weight: 700;
+  letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap;
+}
+.readonly-pill .icon { width: 14px; height: 14px; }
+.readonly-text { flex: 1; min-width: 180px; color: var(--text-2); font-size: 12.5px; }
+.readonly-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.readonly-mode [data-open-add],
+.readonly-mode [data-open-category],
+.readonly-mode [data-edit-tx],
+.readonly-mode [data-delete-tx],
+.readonly-mode [data-edit-cat],
+.readonly-mode [data-delete-cat],
+.readonly-mode [data-remove-member] { display: none !important; }
 
 /* ---------- responsive ---------- */
 @media (max-width: 1120px) {
@@ -838,6 +875,11 @@ html[data-theme="dark"] .btn-primary { color: #04211f; }
   .team-forms { grid-template-columns: 1fr; }
   .team-name-row { flex-wrap: wrap; }
   .account-name-row { flex-wrap: wrap; }
+  .readonly-banner { padding: 10px 16px; }
+  .readonly-text { flex-basis: 100%; }
+  .readonly-actions .btn { flex: 1; justify-content: center; }
+  .invite-link-box { flex-direction: column; align-items: stretch; }
+  .invite-link-box .btn { width: 100%; justify-content: center; }
   .dialog { width: 100%; max-width: none; margin: auto 0 0; border-radius: 20px 20px 0 0; }
   .dialog[open] { animation: sheetUp 0.22s ease both; }
   @keyframes sheetUp { from { transform: translateY(22px); opacity: 0.6; } to { transform: none; opacity: 1; } }
