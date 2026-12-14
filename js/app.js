@@ -100,7 +100,9 @@ const state = {
   confirmAction: null,
   authMode: "signin",
   theme: "light",
-  unsubscribe: null
+  unsubscribe: null,
+  readOnly: false,
+  shareCode: null
 };
 
 /* ---------------- data helpers ---------------- */
@@ -119,10 +121,10 @@ function isSpaceOwner() {
   return !!space && (space.role === "owner" || space.owner_id === state.user?.id);
 }
 function isSharedSpace() {
-  return state.members.length > 1;
+  return state.readOnly || state.members.length > 1;
 }
 function memberName(userId) {
-  const member = state.members.find((m) => m.user_id === userId);
+  const member = state.members.find((m) => (m.user_id || m.id) === userId);
   const name = member?.display_name || (member?.email ? member.email.split("@")[0] : "");
   return name || "Member";
 }
@@ -164,9 +166,15 @@ buildColorSwatches();
 
 boot();
 
+function shareCodeFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  return (params.get("team") || params.get("code") || params.get("share") || "").trim();
+}
+
 async function boot() {
   const config = window.APP_CONFIG || {};
   const cloudReady = isCloudConfigured(config);
+  const shareCode = shareCodeFromUrl();
 
   if (!cloudReady) {
     const notice = $("#configNotice");
@@ -175,7 +183,32 @@ async function boot() {
 
   if (isDemoMode()) {
     state.store = createDemoStore();
-    await startWorkspace();
+    if (shareCode) {
+      await state.store.init();
+      await startSharedWorkspace(shareCode);
+    } else {
+      await startWorkspace();
+    }
+    return;
+  }
+
+  if (shareCode) {
+    if (!cloudReady) {
+      showAuth();
+      authError("This shared link needs cloud sync to be connected.");
+      hideBoot();
+      return;
+    }
+    try {
+      state.store = await createCloudStore(config);
+      await state.store.init();
+      await startSharedWorkspace(shareCode);
+    } catch (err) {
+      console.error(err);
+      showAuth();
+      authError("Couldn't open this shared team: " + err.message);
+      hideBoot();
+    }
     return;
   }
 
@@ -199,6 +232,160 @@ async function boot() {
     showAuth();
     authError("Couldn't reach the cloud service. Check your internet connection and the keys in js/config.js.");
     hideBoot();
+  }
+}
+
+function applyReadOnlyUi() {
+  const on = !!state.readOnly;
+  document.body.classList.toggle("readonly-mode", on);
+
+  // hide mutation controls
+  ["#openAddTxBtn", "#openAddTxBtn2", "#openAddTxBtnMobile", "#openAddTxBtnEmpty",
+   "#addCategoryBtn", "#openCategoryInline", "#exportCsvBtn", "#backupBtn", "#restoreBtn",
+   "#saveNameBtn", "#createTeamBtn", "#joinTeamBtn", "#teamRenameBtn", "#leaveSpaceBtn",
+   "#deleteSpaceBtn", "#signOutBtn", "#signOutSettings", "#manageSpaceBtn", "#inviteBtn", "#inviteBtnMobile",
+   "#themeToggle", "#themeToggleMobile"
+  ].forEach((sel) => { const el = $(sel); if (el) el.hidden = on ? true : el.hidden; });
+
+  // show theme toggles? keep them usable
+  ["#themeToggle", "#themeToggleMobile"].forEach((sel)=>{ const el=$(sel); if(el) el.hidden=false; });
+
+  // disable inputs that shouldn't be used
+  ["#displayNameInput", "#teamNameInput", "#newTeamName", "#joinCodeInput"].forEach((sel) => {
+    const el = $(sel); if (el) el.disabled = on;
+  });
+
+  // nav: hide settings page in read-only (has account actions) but keep categories/transactions view
+  const settingsNavs = $$('.nav-item[data-page="settings"]');
+  settingsNavs.forEach((el) => { el.hidden = on; });
+
+  // show a banner
+  let banner = $("#readonlyBanner");
+  if (!banner) {
+    banner = document.createElement("div");
+    banner.id = "readonlyBanner";
+    banner.className = "readonly-banner";
+    banner.innerHTML = `
+      <div class="readonly-banner-inner">
+        <span class="readonly-pill"><svg class="icon"><use href="#i-eye"/></svg>Read-only shared view</span>
+        <span id="readonlyBannerText" class="readonly-text"></span>
+        <span class="readonly-actions">
+          <button id="copyShareLinkBtn" class="btn btn-ghost btn-sm" type="button"><svg class="icon"><use href="#i-copy"/></svg>Copy link</button>
+          <a id="readonlySignInLink" class="btn btn-primary btn-sm" href="./">Sign in</a>
+        </span>
+      </div>`;
+    const main = document.querySelector(".main");
+    const topbar = document.querySelector(".mobile-topbar");
+    if (topbar) topbar.insertAdjacentElement("afterend", banner);
+    else if (main) main.prepend(banner);
+  }
+  banner.hidden = !on;
+  const txt = $("#readonlyBannerText");
+  if (txt) txt.textContent = on ? `You're viewing “${currentSpace()?.name || "this team"}”. You can see records, but you can't edit.` : "";
+  const copyBtn = $("#copyShareLinkBtn");
+  if (copyBtn && !copyBtn.dataset.wired) {
+    copyBtn.dataset.wired = "1";
+    copyBtn.addEventListener("click", copyShareLink);
+  }
+  const signIn = $("#readonlySignInLink");
+  if (signIn) signIn.href = window.location.origin + window.location.pathname;
+}
+
+function shareLinkForCurrentSpace() {
+  const space = currentSpace();
+  const code = (state.readOnly ? state.shareCode : (space?.view_code || space?.invite_code)) || "";
+  const url = new URL(window.location.origin + window.location.pathname);
+  if (code) url.searchParams.set("team", code);
+  return url.toString();
+}
+
+async function rotateCurrentViewLink() {
+  if (state.readOnly) return;
+  const space = currentSpace();
+  if (!space) return;
+  try {
+    const code = await state.store.rotateViewCode(space.id);
+    space.view_code = code;
+    const linkEl = $("#inviteDialogLink");
+    if (linkEl) linkEl.textContent = shareLinkForCurrentSpace();
+    toast("Old view links no longer work. Copy the new link.");
+  } catch (err) {
+    toast(err.message, "error");
+  }
+}
+
+async function copyShareLink() {
+  const link = shareLinkForCurrentSpace();
+  try {
+    await navigator.clipboard.writeText(link);
+    toast("Share link copied.");
+  } catch (err) {
+    const area = document.createElement("textarea");
+    area.value = link; area.setAttribute("readonly",""); area.style.position="fixed"; area.style.opacity="0";
+    document.body.appendChild(area); area.select();
+    try { document.execCommand("copy"); toast("Share link copied."); }
+    catch (e) { toast("Could not copy automatically: " + link, "error"); }
+    area.remove();
+  }
+}
+
+async function startSharedWorkspace(code) {
+  state.readOnly = true;
+  state.shareCode = code.trim();
+  state.user = { email: "Shared view" };
+  const data = await state.store.getSharedSpace(state.shareCode);
+  state.spaceId = data.space?.id || null;
+  state.spaces = [{
+    id: state.spaceId,
+    name: data.space?.name || "Shared team",
+    role: "viewer",
+    invite_code: state.shareCode,
+    view_code: state.shareCode
+  }];
+  state.members = data.members || [];
+  state.categories = data.categories || [];
+  state.transactions = data.transactions || [];
+
+  state.month = currentMonthKey();
+  state.txMonth = currentMonthKey();
+  state.txAllTime = false;
+  state.filters = { type: "all", category: "all", search: "" };
+  const searchInput = $("#filterSearch");
+  if (searchInput) searchInput.value = "";
+
+  applyReadOnlyUi();
+  goToPage("overview", { silent: true });
+  renderEverything();
+  applyReadOnlyUi();
+  showApp();
+  requestAnimationFrame(() => renderCharts());
+  toast("Viewing a shared team (read-only).");
+}
+
+function refreshCurrentView() {
+  if (!state.store) return;
+  if (state.readOnly) { refreshSharedSpace(); return; }
+  if (state.spaceId) refreshFromServer(state.spaceId);
+}
+
+async function refreshSharedSpace() {
+  if (!state.shareCode) return;
+  try {
+    const data = await state.store.getSharedSpace(state.shareCode);
+    state.spaces = [{
+      id: data.space?.id || state.spaceId,
+      name: data.space?.name || "Shared team",
+      role: "viewer",
+      invite_code: state.shareCode,
+      view_code: state.shareCode
+    }];
+    state.members = data.members || [];
+    state.categories = data.categories || [];
+    state.transactions = data.transactions || [];
+    renderEverything();
+    applyReadOnlyUi();
+  } catch (err) {
+    console.warn("Couldn't refresh shared team:", err);
   }
 }
 
@@ -263,6 +450,7 @@ async function loadSpaceData(spaceId) {
 }
 
 async function switchSpace(spaceId) {
+  if (state.readOnly) return;
   if (!spaceId || spaceId === state.spaceId) return;
   try {
     await loadSpaceData(spaceId);
@@ -311,6 +499,7 @@ function startRealtime() {
 }
 
 async function refreshFromServer(spaceId) {
+  if (state.readOnly) return;
   if (refreshing || !state.store || spaceId !== state.spaceId) return;
   refreshing = true;
   try {
@@ -971,6 +1160,7 @@ function defaultTxDate() {
 }
 
 function openTxDialog(tx = null) {
+  if (state.readOnly) return;
   state.editingTxId = tx?.id || null;
   $("#txModalTitle").textContent = tx ? "Edit transaction" : "Add transaction";
   $("#txSave").textContent = tx ? "Save changes" : "Save transaction";
@@ -988,6 +1178,7 @@ function openTxDialog(tx = null) {
 }
 
 async function saveTransaction(event) {
+  if (state.readOnly) return;
   event.preventDefault();
   const errEl = $("#txError");
   errEl.hidden = true;
@@ -1040,6 +1231,7 @@ async function saveTransaction(event) {
 }
 
 function askDeleteTransaction(id) {
+  if (state.readOnly) return;
   const tx = state.transactions.find((t) => t.id === id);
   if (!tx) return;
   const cat = categoryById(tx.category_id)?.name || "Uncategorized";
@@ -1076,6 +1268,7 @@ function setSelectedColor(hex) {
 }
 
 function openCategoryDialog(category = null, defaultKind = "expense") {
+  if (state.readOnly) return;
   state.editingCategoryId = category?.id || null;
   $("#catModalTitle").textContent = category ? "Edit category" : "New category";
   $("#catSave").textContent = category ? "Save changes" : "Save category";
@@ -1090,6 +1283,7 @@ function openCategoryDialog(category = null, defaultKind = "expense") {
 }
 
 async function saveCategory(event) {
+  if (state.readOnly) return;
   event.preventDefault();
   const errEl = $("#catError");
   errEl.hidden = true;
@@ -1141,6 +1335,7 @@ async function saveCategory(event) {
 }
 
 function askDeleteCategory(id) {
+  if (state.readOnly) return;
   const category = categoryById(id);
   if (!category) return;
   const count = categoryTransactionsCount(id);
@@ -1192,6 +1387,7 @@ function csvCell(value) {
 }
 
 function exportCsv() {
+  if (state.readOnly) return;
   if (!state.transactions.length) {
     toast("There are no transactions to export yet.", "error");
     return;
@@ -1220,6 +1416,7 @@ function exportCsv() {
 }
 
 function backupJson() {
+  if (state.readOnly) return;
   const space = currentSpace();
   const payload = {
     app: "duit",
@@ -1269,6 +1466,7 @@ function validateBackup(parsed) {
 }
 
 async function restoreBackup(file) {
+  if (state.readOnly) return;
   try {
     const text = await file.text();
     const parsed = JSON.parse(text);
@@ -1313,11 +1511,16 @@ function openInviteDialog() {
   if (!space) return;
   $("#inviteSpaceName").textContent = space.name;
   $("#inviteDialogCode").textContent = space.invite_code || "—";
+  const linkEl = $("#inviteDialogLink");
+  if (linkEl) linkEl.textContent = shareLinkForCurrentSpace();
+  const rotateBtn = $("#rotateViewLinkBtn");
+  if (rotateBtn) rotateBtn.hidden = !isSpaceOwner();
   const dialog = $("#inviteDialog");
   if (!dialog.open) dialog.showModal();
 }
 
 async function copyInviteCode() {
+  if (state.readOnly) return;
   const code = currentSpace()?.invite_code;
   if (!code) {
     toast("This space has no invite code yet.", "error");
@@ -1345,6 +1548,7 @@ async function copyInviteCode() {
 }
 
 async function createTeam() {
+  if (state.readOnly) return;
   const input = $("#newTeamName");
   const name = input.value.trim();
   if (!name) {
@@ -1367,6 +1571,7 @@ async function createTeam() {
 }
 
 async function joinTeam() {
+  if (state.readOnly) return;
   const input = $("#joinCodeInput");
   const code = input.value.trim();
   if (!code) {
@@ -1389,6 +1594,7 @@ async function joinTeam() {
 }
 
 async function renameCurrentSpace() {
+  if (state.readOnly) return;
   const space = currentSpace();
   const name = $("#teamNameInput").value.trim();
   if (!space) return;
@@ -1410,6 +1616,7 @@ async function renameCurrentSpace() {
 }
 
 function leaveCurrentSpace() {
+  if (state.readOnly) return;
   const space = currentSpace();
   if (!space || isSpaceOwner()) return;
   askConfirm({
@@ -1426,6 +1633,7 @@ function leaveCurrentSpace() {
 }
 
 function deleteCurrentSpace() {
+  if (state.readOnly) return;
   const space = currentSpace();
   if (!space || !isSpaceOwner()) return;
   askConfirm({
@@ -1445,6 +1653,7 @@ function deleteCurrentSpace() {
 }
 
 function askRemoveMember(userId) {
+  if (state.readOnly) return;
   const space = currentSpace();
   if (!space || !isSpaceOwner()) return;
   const name = memberName(userId);
@@ -1462,6 +1671,7 @@ function askRemoveMember(userId) {
 }
 
 async function saveDisplayName() {
+  if (state.readOnly) return;
   const input = $("#displayNameInput");
   const name = input.value.trim();
   if (!name) {
@@ -1487,6 +1697,7 @@ async function saveDisplayName() {
 /* ---------------- sign out ---------------- */
 
 async function signOut() {
+  if (state.readOnly) return;
   try {
     if (state.store) await state.store.signOut();
   } catch (err) {
@@ -1595,6 +1806,10 @@ function wireStaticEvents() {
   });
   $("#copyInviteBtn").addEventListener("click", copyInviteCode);
   $("#copyInviteCodeBtn").addEventListener("click", copyInviteCode);
+  const copyShareDlg = $("#copyShareLinkBtnDialog");
+  if (copyShareDlg) copyShareDlg.addEventListener("click", copyShareLink);
+  const rotateLinkBtn = $("#rotateViewLinkBtn");
+  if (rotateLinkBtn) rotateLinkBtn.addEventListener("click", rotateCurrentViewLink);
   $("#createTeamBtn").addEventListener("click", createTeam);
   $("#joinTeamBtn").addEventListener("click", joinTeam);
   $("#teamRenameBtn").addEventListener("click", renameCurrentSpace);
@@ -1733,6 +1948,9 @@ function wireStaticEvents() {
 
   // delegated clicks (lists + nav + empty states)
   document.addEventListener("click", (e) => {
+    if (state.readOnly && e.target.closest("[data-open-add], [data-open-category], [data-edit-tx], [data-delete-tx], [data-edit-cat], [data-delete-cat], [data-remove-member]")) {
+      return;
+    }
     const nav = e.target.closest(".nav-item[data-page]");
     if (nav) {
       goToPage(nav.dataset.page);
@@ -1775,11 +1993,9 @@ function wireStaticEvents() {
     if (state.store) renderCharts();
   });
 
-  // catch up when the tab comes back, and poll lightly while visible
-  window.addEventListener("focus", () => {
-    if (state.store && state.spaceId) refreshFromServer(state.spaceId);
-  });
+  // catch up when the tab comes back
+  window.addEventListener("focus", refreshCurrentView);
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && state.store && state.spaceId) refreshFromServer(state.spaceId);
+    if (!document.hidden) refreshCurrentView();
   });
 }

@@ -91,8 +91,8 @@ function buildDemoSeed() {
   };
 
   const spaces = [
-    { id: "demo-personal", name: "My money", owner_id: "demo", invite_code: "DEMO1234", created_at: now },
-    { id: "demo-family", name: "Family budget", owner_id: "demo-ali", invite_code: "FAMILY88", created_at: now }
+    { id: "demo-personal", name: "My money", owner_id: "demo", invite_code: "DEMO1234", view_code: "viewdemo01", created_at: now },
+    { id: "demo-family", name: "Family budget", owner_id: "demo-ali", invite_code: "FAMILY88", view_code: "viewdemo88", created_at: now }
   ];
 
   const members = {
@@ -454,6 +454,32 @@ export function createDemoStore() {
     save();
   }
 
+  async function getSharedSpace(code) {
+    const d = ensure();
+    const clean = String(code || "").trim().toLowerCase();
+    const space = d.spaces.find((s) => String(s.view_code || "").toLowerCase() === clean);
+    if (!space) throw new Error("That view code does not match any team.");
+    return {
+      space: { id: space.id, name: space.name },
+      members: (d.members[space.id] || []).map((m) => ({
+        user_id: m.user_id,
+        display_name: d.profiles[m.user_id]?.display_name || "Member",
+        role: m.role
+      })),
+      categories: d.categories.filter((c) => c.space_id === space.id),
+      transactions: d.transactions.filter((t) => t.space_id === space.id).map(normalizeTransaction)
+    };
+  }
+
+  async function rotateViewCode(spaceId) {
+    const d = ensure();
+    const space = d.spaces.find((s) => s.id === spaceId && s.owner_id === me.id);
+    if (!space) throw new Error("Only the team owner can change the view link.");
+    space.view_code = randomCode();
+    save();
+    return space.view_code;
+  }
+
   return {
     mode: "demo",
     demo: true,
@@ -488,6 +514,8 @@ export function createDemoStore() {
     updateTransaction,
     deleteTransaction,
     replaceAll,
+    getSharedSpace,
+    rotateViewCode,
 
     subscribe() { return () => {}; }
   };
@@ -517,7 +545,7 @@ export async function createCloudStore(config) {
     const current = requireUser();
     const { data, error } = await client
       .from("space_members")
-      .select("role, joined_at, spaces!inner(id, name, owner_id, invite_code, created_at)")
+      .select("role, joined_at, spaces!inner(id, name, owner_id, invite_code, view_code, created_at)")
       .eq("user_id", current.id)
       .order("joined_at", { ascending: true });
     if (error) throw new Error(error.message);
@@ -759,6 +787,28 @@ export async function createCloudStore(config) {
     }
   }
 
+  async function getSharedSpace(code) {
+    const clean = String(code || "").trim();
+    if (!clean) throw new Error("Enter the view code.");
+    const { data, error } = await client.rpc("get_shared_space", { p_code: clean });
+    if (error) throw new Error(error.message);
+    if (!data || !data.space) throw new Error("That view code does not match any team.");
+    return {
+      space: data.space,
+      members: data.members || [],
+      categories: data.categories || [],
+      transactions: (data.transactions || []).map(normalizeTransaction)
+    };
+  }
+
+  async function rotateViewCode(spaceId) {
+    requireUser();
+    const { data, error } = await client.rpc("rotate_view_code", { p_space: spaceId });
+    if (error) throw new Error(error.message);
+    if (!data) throw new Error("Could not create a new view link.");
+    return String(data);
+  }
+
   return {
     mode: "cloud",
     demo: false,
@@ -810,6 +860,8 @@ export async function createCloudStore(config) {
     updateTransaction,
     deleteTransaction,
     replaceAll,
-    subscribe
+    subscribe,
+    getSharedSpace,
+    rotateViewCode
   };
 }
