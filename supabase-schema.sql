@@ -27,8 +27,19 @@ create table if not exists public.spaces (
   name        text not null default 'My money' check (char_length(name) between 1 and 40),
   owner_id    uuid not null references auth.users (id) on delete cascade,
   invite_code text not null unique default encode(gen_random_bytes(6), 'hex'),
+  view_code   text not null unique default lower(substr(encode(gen_random_bytes(8), 'hex'), 1, 12)),
   created_at  timestamptz not null default now()
 );
+
+-- Existing projects: add a separate public view code, backfill it, then lock it down.
+-- The view code is NOT the invite code: a public viewer can never join or edit the team.
+alter table public.spaces add column if not exists view_code text;
+update public.spaces
+   set view_code = lower(substr(encode(gen_random_bytes(8), 'hex'), 1, 12))
+ where view_code is null or view_code = '';
+alter table public.spaces alter column view_code set default lower(substr(encode(gen_random_bytes(8), 'hex'), 1, 12));
+alter table public.spaces alter column view_code set not null;
+create unique index if not exists spaces_view_code_idx on public.spaces (view_code);
 
 create table if not exists public.space_members (
   space_id  uuid not null references public.spaces (id) on delete cascade,
@@ -160,12 +171,94 @@ begin
   delete from public.space_members where space_id = p_space and user_id = me;
 end $$;
 
+-- read-only public view of a team by its public view code (no sign-in needed)
+-- returns only what is safe to show publicly: space name, categories,
+-- transactions and display names (no emails exposed).
+-- The invite code is deliberately NOT accepted here: it grants edit access.
+create or replace function public.get_shared_space(p_code text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  s public.spaces;
+  result jsonb;
+begin
+  select * into s from public.spaces where view_code = lower(trim(p_code));
+  if not found then raise exception 'That invite code does not match any team.'; end if;
+
+  result := jsonb_build_object(
+    'space', jsonb_build_object('id', s.id, 'name', s.name),
+    'members', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+        'user_id', m.user_id,
+        'display_name', coalesce(p.display_name, nullif(split_part(coalesce(p.email, ''), '@', 1), ''), 'Member'),
+        'role', m.role
+      ) order by m.joined_at), '[]'::jsonb)
+      from public.space_members m
+      left join public.profiles p on p.id = m.user_id
+      where m.space_id = s.id
+    ),
+    'categories', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+        'id', c.id,
+        'name', c.name,
+        'kind', c.kind,
+        'color', c.color,
+        'created_at', c.created_at
+      ) order by c.created_at), '[]'::jsonb)
+      from public.categories c
+      where c.space_id = s.id
+    ),
+    'transactions', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+        'id', t.id,
+        'amount', t.amount,
+        'kind', t.kind,
+        'category_id', t.category_id,
+        'note', t.note,
+        'occurred_on', t.occurred_on,
+        'created_at', t.created_at,
+        'created_by', t.created_by
+      ) order by t.occurred_on desc, t.created_at desc), '[]'::jsonb)
+      from public.transactions t
+      where t.space_id = s.id
+    )
+  );
+
+  return result;
+end $$;
+
+-- rotate the public view link (owner only); old links stop working immediately
+create or replace function public.rotate_view_code(p_space uuid)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare new_code text; me uuid := auth.uid();
+begin
+  if me is null then raise exception 'Please sign in first.'; end if;
+  if not exists (select 1 from public.spaces where id = p_space and owner_id = me) then
+    raise exception 'Only the team owner can change the view link.';
+  end if;
+  new_code := lower(substr(encode(gen_random_bytes(8), 'hex'), 1, 12));
+  update public.spaces set view_code = new_code where id = p_space and owner_id = me;
+  return new_code;
+end $$;
+
 revoke all on function public.create_space(text) from public;
 revoke all on function public.join_space(text) from public;
 revoke all on function public.leave_space(uuid) from public;
+revoke all on function public.get_shared_space(text) from public;
+revoke all on function public.rotate_view_code(uuid) from public;
 grant execute on function public.create_space(text) to authenticated;
 grant execute on function public.join_space(text) to authenticated;
 grant execute on function public.leave_space(uuid) to authenticated;
+grant execute on function public.get_shared_space(text) to anon;
+grant execute on function public.get_shared_space(text) to authenticated;
+grant execute on function public.rotate_view_code(uuid) to authenticated;
 
 -- ---------- new accounts start with a personal space ----------
 
@@ -331,6 +424,7 @@ create trigger transactions_check_category
 -- ---------- table permissions for signed-in users ----------
 
 grant usage on schema public to authenticated;
+grant usage on schema public to anon;
 grant select, insert, update on public.profiles to authenticated;
 grant select, insert, update, delete on public.spaces to authenticated;
 grant select, delete on public.space_members to authenticated;

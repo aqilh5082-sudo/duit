@@ -8,6 +8,7 @@ A clean, fast money-tracking website: record money in and money out, sort spendi
 - **Transactions** page with filters (month, type, category, search), edit and delete
 - **Categories** - create, rename, recolour or delete. Deleting a category keeps its transactions and moves them to **Uncategorized**.
 - **Team spaces**: create a shared space, invite people with a code, and see who added each record
+- **Public view links**: share a separate read-only code/link so anyone can see a team's records without signing in
 - **Cloud sync** across phone and computer with a private account (Supabase)
 - **Teams** - Settings -> **Your space**: create a team, copy the invite code, or join with a code. Shared spaces show everyone's records and who added each one.
 - **Backups** - Settings -> **Export CSV**, **Backup JSON**, **Restore backup**. Backups apply to the space you're viewing; restoring replaces that space's records (your other spaces are not affected). Keep the file somewhere safe.
@@ -50,7 +51,7 @@ You need a free [Supabase](https://supabase.com) account. It provides the login 
 2. Paste the entire contents of [`supabase-schema.sql`](supabase-schema.sql).
 3. Click **Run**. You should see “Success. No rows returned”.
 
-This creates the `categories` and `transactions` tables, indexes, and row-level security so each account can only ever read and write its own records.
+This creates the `categories` and `transactions` tables, indexes, row-level security (so each signed-in account can only read and write its own team records), plus one small read-only function for public view links. Re-run this same SQL any time you update Duit; it keeps existing teams and records.
 
 ### c. Turn on email sign-ups
 
@@ -74,6 +75,16 @@ window.APP_CONFIG = {
 The anon key is designed to be used in browsers; it is safe to publish **because** row-level security is enabled. **Never** put the `service_role` key here.
 
 Reload the site, create an account, and your data will sync across every device you sign in on. The first sign-in creates sensible starter categories (Food, Groceries, Transport, Salary, …) that you can rename or delete.
+
+### e. Share a team without sign-in (optional)
+
+1. Sign in, open **Settings → Your space**, and press **Share / Invite**.
+2. Copy the **Public view link** and send it to anyone. Opening it shows that team's overview, charts, categories and transactions in read-only mode — no account needed.
+3. The link carries a separate **view code**, not the invite code. Viewers cannot add, edit, delete, join the team, or see account emails.
+4. If a link spreads too widely, press **New view link**. Old links stop working immediately.
+5. people who *should* add records still use the **Invite code** and sign in to join.
+
+> Public links only work in cloud mode (with `js/config.js` filled in). Demo-mode data lives only in that browser.
 
 ---
 
@@ -110,6 +121,7 @@ After deploying:
 - **Categories** - create, rename, recolour or delete. Deleting a category keeps its transactions and moves them to **Uncategorized**.
 - **Saved / savings rate** - Saved = money in - money out for the month; the rate is Saved / money in.
 - **Teams** - Settings -> **Your space**: create a team, copy the invite code, or join with a code. Shared spaces show everyone's records and who added each one.
+- **Public view** - Settings -> **Your space** -> **Share / Invite**: copy the public view link. Anyone opening it sees the team's records without signing in, but cannot change anything. **New view link** revokes the old one.
 - **Backups** - Settings -> **Export CSV**, **Backup JSON**, **Restore backup**. Backups apply to the space you're viewing; restoring replaces that space's records (your other spaces are not affected). Keep the file somewhere safe.
 - **Dark mode** - toggle in the sidebar (or Settings -> Appearance). The choice is remembered per device.
 
@@ -123,7 +135,7 @@ assets/styles.css     All styling (light/dark, responsive)
 js/config.js          Paste your Supabase URL + anon key here
 js/store.js           Data layer: Supabase cloud store + local demo store
 js/app.js             UI logic, charts, filters, dialogs, exports
-supabase-schema.sql   Database tables, indexes, RLS policies
+supabase-schema.sql   Database tables, indexes, RLS policies, public view function
 ```
 
 Chart.js and Supabase's browser library load from public CDNs, so the first visit needs an internet connection.
@@ -140,12 +152,14 @@ Chart.js and Supabase's browser library load from public CDNs, so the first visi
 | Charts don't appear | Check the browser console; Chart.js is loaded from jsDelivr and needs internet. |
 | Data not syncing between devices | Make sure both devices are signed in to the **same** account (check the email in the sidebar). |
 | Stuck in demo mode | Sign out from the demo — demo data stays in that browser but doesn't touch your cloud account. |
+| “That view code does not match any team” | Re-run the updated `supabase-schema.sql`, then copy a fresh link from **Share / Invite**. The link may also have been revoked with **New view link**. |
 
 ---
 
 ## Privacy & security
 
-- Records live in your own Supabase project; nobody else can read them thanks to row-level security.
+- Records live in your own Supabase project; signed-in users are limited by row-level security.
+- A public view link exposes exactly one team's records to anyone who has the link. It uses a separate code and only allows reading — never editing or joining. Revoke a link any time with **New view link**. No email addresses are included in the public view.
 - Duit never asks for bank credentials or card numbers — it only records what you type.
 - Email/password auth is handled by Supabase (passwords are hashed, never stored by the app).
 - If you export backups, treat the files like bank statements.

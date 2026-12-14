@@ -656,18 +656,29 @@
 
   <dialog id="inviteDialog" class="dialog dialog-sm">
     <div class="dialog-head">
-      <h2>Invite to <span id="inviteSpaceName">this space</span></h2>
+      <h2>Share <span id="inviteSpaceName">this space</span></h2>
       <button type="button" class="icon-btn" data-close-dialog aria-label="Close"><svg class="icon"><use href="#i-x"/></svg></button>
     </div>
-    <p class="confirm-text">Share this code with anyone who should see and add records in this space. They need a Duit account.</p>
+    <p class="confirm-text">The public view link lets anyone see this team’s records without signing in. It uses a separate code, so viewers can’t join or change anything.</p>
     <div class="invite-panel">
       <div class="invite-box">
-        <code id="inviteDialogCode" class="invite-code">—</code>
+        <div class="invite-meta">
+          <span class="field-hint">Invite code — for people who will add records</span>
+          <code id="inviteDialogCode" class="invite-code">—</code>
+        </div>
         <button id="copyInviteCodeBtn" class="btn btn-primary btn-sm" type="button"><svg class="icon"><use href="#i-copy"/></svg>Copy code</button>
       </div>
-      <p class="muted small">They can join from Settings → Your space → Join a team.</p>
+      <div class="invite-box invite-link-box">
+        <div class="invite-meta">
+          <span class="field-hint">Public view link — no sign-in needed</span>
+          <code id="inviteDialogLink" class="invite-link">—</code>
+        </div>
+        <button id="copyShareLinkBtnDialog" class="btn btn-ghost btn-sm" type="button"><svg class="icon"><use href="#i-copy"/></svg>Copy link</button>
+      </div>
+      <p class="muted small">To add or edit records, people sign in and join with the invite code from Settings → Your space → Join a team.</p>
     </div>
     <div class="dialog-foot">
+      <button id="rotateViewLinkBtn" class="btn btn-ghost btn-sm" type="button">New view link</button>
       <button type="button" class="btn btn-ghost" data-close-dialog>Done</button>
     </div>
   </dialog>
